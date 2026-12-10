@@ -1,0 +1,121 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Vardiyalar — Panama Takip{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Vardiyalar</h1>
+    <p>Vardiya saatlerini ve geç kalma toleransını ekleyin, düzenleyin veya silin</p>
+  </div>
+
+  {% if editing_shift and edit_form %}
+    <section class="section" aria-labelledby="edit-shift-title">
+      <h2 id="edit-shift-title">Vardiyayı düzenle: {{ editing_shift.name }}</h2>
+      <form method="post" class="card form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_shift">
+        <input type="hidden" name="shift_id" value="{{ editing_shift.id }}">
+        {% for error in edit_form.non_field_errors %}
+          <p class="notice notice-error" role="alert">{{ error }}</p>
+        {% endfor %}
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="id_edit_name">Vardiya adı</label>
+            <input type="text" id="id_edit_name" name="name" value="{{ edit_form.name.value|default_if_none:'' }}" required>
+            {% if edit_form.name.errors %}<p class="error" role="alert">{{ edit_form.name.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_edit_start_time">Başlangıç saati</label>
+            <input type="time" id="id_edit_start_time" name="start_time" value="{{ edit_form.start_time.value|time:'H:i'|default:edit_form.start_time.value|default_if_none:'' }}" required>
+            {% if edit_form.start_time.errors %}<p class="error" role="alert">{{ edit_form.start_time.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_edit_end_time">Bitiş saati</label>
+            <input type="time" id="id_edit_end_time" name="end_time" value="{{ edit_form.end_time.value|time:'H:i'|default:edit_form.end_time.value|default_if_none:'' }}" required>
+            {% if edit_form.end_time.errors %}<p class="error" role="alert">{{ edit_form.end_time.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_edit_grace_minutes">Geç kalma toleransı (dk)</label>
+            <input type="number" min="0" max="120" id="id_edit_grace_minutes" name="grace_minutes" value="{{ edit_form.grace_minutes.value|default_if_none:10 }}">
+            {% if edit_form.grace_minutes.errors %}<p class="error" role="alert">{{ edit_form.grace_minutes.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="submit" class="btn">Değişiklikleri kaydet</button>
+          <a href="{% url 'shifts_manage' %}" class="btn btn-secondary">İptal</a>
+        </div>
+      </form>
+    </section>
+  {% else %}
+    <section class="section" aria-labelledby="add-shift-title">
+      <h2 id="add-shift-title">Yeni vardiya ekle</h2>
+      <form method="post" class="card form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_shift">
+        {% for error in form.non_field_errors %}
+          <p class="notice notice-error" role="alert">{{ error }}</p>
+        {% endfor %}
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="id_name">Vardiya adı</label>
+            <input type="text" id="id_name" name="name" value="{{ form.name.value|default_if_none:'' }}" placeholder="Örn. Sabah" required>
+            {% if form.name.errors %}<p class="error" role="alert">{{ form.name.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_start_time">Başlangıç saati</label>
+            <input type="time" id="id_start_time" name="start_time" value="{{ form.start_time.value|time:'H:i'|default:form.start_time.value|default_if_none:'' }}" required>
+            {% if form.start_time.errors %}<p class="error" role="alert">{{ form.start_time.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_end_time">Bitiş saati</label>
+            <input type="time" id="id_end_time" name="end_time" value="{{ form.end_time.value|time:'H:i'|default:form.end_time.value|default_if_none:'' }}" required>
+            {% if form.end_time.errors %}<p class="error" role="alert">{{ form.end_time.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_grace_minutes">Geç kalma toleransı (dk)</label>
+            <input type="number" min="0" max="120" id="id_grace_minutes" name="grace_minutes" value="{{ form.grace_minutes.value|default_if_none:10 }}">
+            {% if form.grace_minutes.errors %}<p class="error" role="alert">{{ form.grace_minutes.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="submit" class="btn">Vardiya ekle</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="section" aria-labelledby="shift-list-title">
+    <h2 id="shift-list-title">Kayıtlı vardiyalar</h2>
+    <ul class="rows">
+      {% for sh in shifts %}
+        <li>
+          <div class="row-main">
+            <div>
+              <strong>{{ sh.name }}</strong>
+              <p class="row-meta">
+                {{ sh.start_time|time:"H:i" }} – {{ sh.end_time|time:"H:i" }}
+                · Tolerans: {{ sh.grace_minutes }} dk
+                {% if sh.crosses_midnight %}· Ertesi güne taşar{% endif %}
+              </p>
+            </div>
+          </div>
+          <div class="row-actions">
+            <a href="{% url 'shifts_manage' %}?duzenle={{ sh.id }}" class="btn btn-secondary">Düzenle</a>
+            <form method="post" style="display:inline;" onsubmit="return confirm('{{ sh.name|escapejs }} vardiyasını silmek istediğinize emin misiniz?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_shift">
+              <input type="hidden" name="shift_id" value="{{ sh.id }}">
+              <button type="submit" class="btn btn-secondary">Sil</button>
+            </form>
+          </div>
+        </li>
+      {% empty %}
+        <li class="empty">Henüz vardiya tanımlanmamış</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

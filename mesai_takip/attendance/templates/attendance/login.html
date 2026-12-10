@@ -1,0 +1,137 @@
+{% extends "attendance/base.html" %} {% load static %} {% block title %}Oturum
+Aç — Panama Takip{% endblock %} {% block head %}
+<style>
+  body {
+    background-color: #06281a;
+    background-image:
+      linear-gradient(rgba(6, 24, 17, 0.52), rgba(6, 24, 17, 0.62)),
+      url("{% static 'login_Background.jpg' %}");
+
+    background-position: center center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .auth {
+    background: transparent;
+  }
+
+  .auth-card {
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+  }
+
+  .auth-card #toggle-password,
+  .auth-card #toggle-password:link,
+  .auth-card #toggle-password:visited,
+  .auth-card #toggle-password:active {
+    color: #000000 !important;
+    background: transparent !important;
+    text-decoration: none;
+    justify-self: start;
+    padding-left: 0;
+    padding-right: 8px;
+    border-radius: 6px;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .auth-card #toggle-password:hover,
+  .auth-card #toggle-password:focus-visible {
+    color: #000000 !important;
+    background: rgba(0, 0, 0, 0.06) !important;
+  }
+</style>
+{% endblock %} {% block body %}
+<main class="auth">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <h1>
+        Panama <br />
+        Mesai Takip
+      </h1>
+      <p class="muted">Gölhisar şubesi çalışan ve yönetici girişi</p>
+    </div>
+
+    {% for error in form.non_field_errors %}
+    <p class="notice notice-error" role="alert">{{ error }}</p>
+    {% endfor %}
+
+    <form method="post" class="form" novalidate>
+      {% csrf_token %} {% if next %}<input
+        type="hidden"
+        name="next"
+        value="{{ next }}"
+      />{% endif %}
+
+      <div class="field">
+        <label for="id_username">Kullanıcı adı</label>
+        <input
+          type="text"
+          id="id_username"
+          name="username"
+          value="{{ form.username.value|default_if_none:'' }}"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="id_password">Şifre</label>
+        <input
+          type="password"
+          id="id_password"
+          name="password"
+          autocomplete="current-password"
+          required
+        />
+        <button
+          type="button"
+          class="linklike"
+          id="toggle-password"
+          aria-controls="id_password"
+          aria-pressed="false"
+        >
+          Şifreyi göster
+        </button>
+      </div>
+
+      <button
+        type="submit"
+        class="btn btn-lg"
+        data-busy-text="Giriş yapılıyor…"
+      >
+        Giriş yap
+      </button>
+    </form>
+
+    <p class="small muted">
+      Hesabınız yoksa veya şifrenizi unuttuysanız yöneticinizle görüşün.
+    </p>
+  </div>
+</main>
+
+<script>
+  (() => {
+    const btn = document.getElementById("toggle-password");
+    if (!btn) return;
+    btn.addEventListener("click", (event) => {
+      const input = document.getElementById("id_password");
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      event.currentTarget.textContent = show
+        ? "Şifreyi gizle"
+        : "Şifreyi göster";
+      event.currentTarget.setAttribute("aria-pressed", String(show));
+    });
+  })();
+</script>
+{% endblock %}

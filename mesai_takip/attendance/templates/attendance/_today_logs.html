@@ -1,0 +1,39 @@
+{% for log in logs %}
+<li>
+  <div>
+    <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>{% if log.source == "manual" %} <span class="tag tag-quiet">(manuel)</span>{% endif %}
+    <p class="row-meta">{{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
+  </div>
+  <div>
+    {% if log.status == "late" %}<span class="tag tag-late">Geç — {{ log.late_minutes }}&nbsp;dk</span>{% else %}<span class="tag tag-ontime">Zamanında</span>{% endif %}
+  </div>
+  <div>
+    {% if log.check_out_at %}
+      <span class="tag tag-out">Çıktı</span>
+      <span class="row-meta">{{ log.check_out_at|time:"H:i" }} · {{ log.worked_display }}</span>
+    {% elif log.state == "Çıkış yok" %}
+      <span class="tag tag-missing">Çıkış yok</span>
+    {% else %}
+      <span class="tag tag-in">İçeride</span>
+    {% endif %}
+  </div>
+  <div class="row-actions">
+    {% if not log.check_out_at %}
+      <form method="post" action="{% url 'dashboard_manual_check_out' %}">
+        {% csrf_token %}
+        <input type="hidden" name="log_id" value="{{ log.id }}">
+        <label class="visually-hidden" for="out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
+        <input type="datetime-local" id="out-{{ log.id }}" name="check_out_at" value="{{ now_input }}" required>
+        <button type="submit" class="btn btn-secondary" data-busy-text="Kaydediliyor…">Çıkışı kaydet</button>
+      </form>
+    {% endif %}
+    <form method="post" action="{% url 'dashboard_remove_log' %}" data-confirm="Bu kayıt kalıcı olarak silinir ve geri alınamaz. Emin misiniz?">
+      {% csrf_token %}
+      <input type="hidden" name="log_id" value="{{ log.id }}">
+      <button type="submit" class="btn btn-danger">Kaydı sil</button>
+    </form>
+  </div>
+</li>
+{% empty %}
+<li class="empty">Bugün henüz giriş yok</li>
+{% endfor %}

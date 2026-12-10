@@ -1,0 +1,120 @@
+{% extends "attendance/base.html" %} {% load static %} {% block title %}Mesai
+QR{% endblock %} {% block head %}
+<style>
+  body {
+    background-color: #06281a !important;
+    background-image:
+      linear-gradient(rgba(6, 24, 17, 0.58), rgba(6, 24, 17, 0.68)),
+      url("{% static 'QR_Background.jpg' %}") !important;
+    background-position: center center !important;
+    background-size: cover !important;
+    background-repeat: no-repeat !important;
+    background-attachment: fixed !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+    color: #ffffff;
+  }
+
+  .qr-page {
+    background: transparent !important;
+  }
+
+  .qr-toolbar {
+    display: flex;
+    justify-content: center;
+  }
+</style>
+{% endblock %} {% block body %}
+<main class="qr-page">
+  {% if user.is_authenticated and user.is_staff and not is_screen_user %}
+  <div class="qr-toolbar">
+    <a href="{% url 'home' %}" class="btn btn-secondary">Ana sayfaya dön</a>
+  </div>
+  {% endif %}
+
+  <h1 class="qr-name">{{ workplace.name }}</h1>
+
+  <div class="qr-frame">
+    <img
+      id="qr-img"
+      src="{{ qr_src }}"
+      alt="Mesai giriş ve çıkış QR kodu"
+      width="560"
+      height="560"
+    />
+  </div>
+
+  <p class="qr-timer" role="timer" aria-live="off">
+    Yeni kod: <span id="qr-seconds">{{ seconds_remaining }}</span>&nbsp;sn
+  </p>
+
+  <p id="qr-error" class="qr-alert" role="alert" hidden></p>
+
+  <ol class="qr-steps">
+    <li>Telefonunuzdan Panama Takip'e girin.</li>
+    <li>“Giriş için okut” ya da “Çıkış için okut” düğmesine basın.</li>
+    <li>Bu kodu okutun. Kod 30 saniyede bir yenilenir.</li>
+  </ol>
+</main>
+
+<script>
+  (() => {
+    const img = document.getElementById("qr-img");
+    const secondsEl = document.getElementById("qr-seconds");
+    const errorEl = document.getElementById("qr-error");
+    const url = "{% url 'qr_token_api' %}";
+    let remaining = Number(secondsEl.textContent) || 0;
+    let timer = null;
+    let stopped = false;
+
+    function showError(text) {
+      errorEl.textContent = text;
+      errorEl.hidden = !text;
+    }
+
+    function schedule(delayMs) {
+      clearTimeout(timer);
+      if (!stopped) timer = setTimeout(refresh, delayMs);
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (res.status === 401 || res.status === 403) {
+          stopped = true;
+          img.hidden = true;
+          showError(
+            "Ekran oturumu kapandı. Yönetici bu tablette yeniden giriş yapmalı.",
+          );
+          return;
+        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        img.src = data.qr_src;
+        remaining = Number(data.seconds_remaining) || 0;
+        secondsEl.textContent = remaining;
+        showError("");
+        schedule((remaining + 1) * 1000);
+      } catch (err) {
+        showError(
+          "Bağlantı sorunu: kod yenilenemiyor. Ekrandaki kod en geç bir dakika içinde geçersiz olur; interneti kontrol edin.",
+        );
+        schedule(5000);
+      }
+    }
+
+    setInterval(() => {
+      if (remaining > 0) {
+        remaining -= 1;
+        secondsEl.textContent = remaining;
+      }
+    }, 1000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !stopped) refresh();
+    });
+
+    schedule((remaining + 1) * 1000);
+  })();
+</script>
+{% endblock %}

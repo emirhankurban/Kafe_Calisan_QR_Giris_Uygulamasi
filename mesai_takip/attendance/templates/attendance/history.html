@@ -1,0 +1,72 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Geçmiş — Panama Takip{% endblock %}
+{% block page_class %}page-wide{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Mesai geçmişi</h1>
+    <p>Çıkışı olmayan kayıtlar süre toplamına girmez</p>
+  </div>
+
+  <form method="get" class="card form" novalidate>
+    {% for error in form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="id_start">Başlangıç</label>
+        <input type="date" id="id_start" name="start" value="{{ form.start.value|default_if_none:'' }}" required>
+        {% if form.start.errors %}<p class="error" role="alert">{{ form.start.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label for="id_end">Bitiş</label>
+        <input type="date" id="id_end" name="end" value="{{ form.end.value|default_if_none:'' }}" required>
+        {% if form.end.errors %}<p class="error" role="alert">{{ form.end.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label for="id_employee">Çalışan</label>
+        {{ form.employee }}
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="submit" class="btn">Göster</button>
+      {% if form.is_valid %}<a class="btn btn-secondary" href="{% url 'history_export_excel' %}?{{ query }}">Excel'e aktar</a>{% endif %}
+    </div>
+  </form>
+
+  <section class="section" aria-labelledby="totals-title">
+    <h2 id="totals-title">Toplamlar</h2>
+    {% if totals %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Çalışan</th><th scope="col" class="num">Gün</th><th scope="col" class="num">Toplam süre</th><th scope="col" class="num">Geç kalma</th><th scope="col" class="num">Çıkışsız</th></tr></thead>
+          <tbody>
+            {% for row in totals %}
+              <tr><th scope="row">{{ row.name }}</th><td class="num">{{ row.days }}</td><td class="num">{{ row.worked }}</td><td class="num">{{ row.late_count }}</td><td class="num">{{ row.missing_out }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">Bu aralıkta kayıt yok</p>
+    {% endif %}
+  </section>
+
+  <section class="section" aria-labelledby="logs-title">
+    <h2 id="logs-title">Kayıtlar</h2>
+    <ul class="rows rows-log">
+      {% for log in logs %}
+        <li>
+          <div>
+            <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
+            <p class="row-meta">{{ log.work_date|date:"d.m.Y" }} · {{ log.shift.name|default:"Vardiya yok" }} · {{ log.get_source_display }}</p>
+          </div>
+          <div class="num">{{ log.check_in_at|time:"H:i" }} – {% if log.check_out_at %}{{ log.check_out_at|time:"H:i" }}{% else %}<span class="tag tag-missing">Çıkış yok</span>{% endif %}</div>
+          <div class="num">{{ log.worked_display|default:"—" }}</div>
+          <div>{% if log.status == "late" %}<span class="tag tag-late">Geç — {{ log.late_minutes }}&nbsp;dk</span>{% else %}<span class="tag tag-ontime">Zamanında</span>{% endif %}</div>
+        </li>
+      {% empty %}
+        <li class="empty">Bu aralıkta kayıt yok</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

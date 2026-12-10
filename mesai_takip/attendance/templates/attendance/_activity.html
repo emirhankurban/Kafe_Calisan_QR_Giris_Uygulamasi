@@ -1,0 +1,8 @@
+{% for event in activity %}
+  <li>
+    <p class="row-meta"><time datetime="{{ event.at|date:'c' }}">{{ event.at|date:"d.m" }} {{ event.at|time:"H:i" }}</time></p>
+    <p>{{ event.message }}</p>
+  </li>
+{% empty %}
+  <li class="empty">Henüz hareket yok</li>
+{% endfor %}

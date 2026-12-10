@@ -1,0 +1,100 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Vardiya Planı — Panama Takip{% endblock %}
+{% block page_class %}page-wide{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Vardiya planı</h1>
+    <p>Boş bırakılan gün “İzinli” sayılır; o gün QR ile giriş yapılamaz. Geçmiş günler kilitlidir.</p>
+  </div>
+
+  {% if unplanned_days %}
+    <p class="notice notice-warning" role="status">
+      Önümüzdeki 7 günde hiç kimseye vardiya atanmamış gün var:
+      {% for d in unplanned_days %}{{ d|date:"l d.m" }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+    </p>
+  {% endif %}
+
+  <nav class="week-tabs" aria-label="Hafta seçimi">
+    {% for blk in blocks %}
+      <a href="?hafta={{ blk.week_number }}"{% if blk.week_number == number %} aria-current="page"{% endif %}>
+        {{ blk.week_number }}. hafta <span class="num">&nbsp;{{ blk.days.0|date:"d.m" }}–{{ blk.days.6|date:"d.m" }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  <div class="btn-row">
+    <button type="button" class="btn btn-secondary" data-open-dialog="shift-dialog">Vardiya ekle</button>
+    <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}">4 haftayı Excel'e aktar</a>
+  </div>
+
+  {% if not shifts %}
+    <p class="notice notice-warning" role="status">Önce bir vardiya ekleyin; plan vardiyalardan seçilir</p>
+  {% elif not employees %}
+    <p class="muted">Aktif çalışan yok. <a href="{% url 'employees_manage' %}">Çalışan ekleyin.</a></p>
+  {% else %}
+    <form method="post" action="{% url 'dashboard_save_plan' %}" class="section" data-warn-unsaved>
+      {% csrf_token %}
+      <input type="hidden" name="week_start_selected" value="{{ week.week_start|date:'Y-m-d' }}">
+
+      <div class="plan-days">
+        {% for day in days %}
+          <section class="plan-day{% if day.is_today %} is-today{% endif %}{% if day.is_past %} is-past{% endif %}"
+                   aria-labelledby="day-{{ forloop.counter }}"{% if day.is_today %} aria-current="date"{% endif %}>
+            <div class="plan-day-head">
+              <h2 id="day-{{ forloop.counter }}">{{ day.label }}</h2>
+              <span class="small muted num">{{ day.date|date:"d.m" }}{% if day.is_today %} · bugün{% elif day.is_past %} · geçmiş gün{% endif %}</span>
+            </div>
+            {% for cell in day.cells %}
+              <div class="plan-cell">
+                <label for="{{ cell.field_name }}">{{ cell.employee }}</label>
+                <select id="{{ cell.field_name }}" name="{{ cell.field_name }}"{% if day.is_past %} disabled{% endif %}>
+                  <option value="">İzinli</option>
+                  {% for s in shifts %}
+                    <option value="{{ s.id }}"{% if cell.selected == s.id %} selected{% endif %}>{{ s.name }} ({{ s.start_time|time:"H:i" }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endfor %}
+          </section>
+        {% endfor %}
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" name="action" value="save_week" class="btn" data-busy-text="Kaydediliyor…">{{ number }}. haftayı kaydet</button>
+      </div>
+    </form>
+  {% endif %}
+
+  <dialog id="shift-dialog" aria-labelledby="shift-title">
+    <form method="post" action="{% url 'dashboard_add_shift' %}" class="dialog-body">
+      {% csrf_token %}
+      <input type="hidden" name="hafta" value="{{ number }}">
+      <h2 id="shift-title">Vardiya ekle</h2>
+      <div class="field">
+        <label for="shift-name">Vardiya adı</label>
+        <input type="text" id="shift-name" name="name" placeholder="Örn. Sabah…" autocomplete="off" required>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="shift-start">Başlangıç</label>
+          <input type="time" id="shift-start" name="start_time" required>
+        </div>
+        <div class="field">
+          <label for="shift-end">Bitiş</label>
+          <input type="time" id="shift-end" name="end_time" required>
+        </div>
+      </div>
+      <p class="small muted">Bitiş başlangıçtan önceyse vardiya gece yarısını aşar (ör. 22:00–02:00)</p>
+      <div class="field">
+        <label for="shift-grace">Geç kalma toleransı (dakika)</label>
+        <input type="number" id="shift-grace" name="grace_minutes" value="10" min="0" max="120" inputmode="numeric">
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn" data-busy-text="Kaydediliyor…">Vardiyayı ekle</button>
+        <button type="button" class="btn btn-secondary" data-close-dialog>Vazgeç</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}

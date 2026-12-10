@@ -1,0 +1,83 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Ana Sayfa — Panama Takip{% endblock %}
+
+{% block content %}
+  <h1 class="visually-hidden">Ana sayfa</h1>
+
+  <section class="band band-{{ status.kind }}" role="status" aria-live="polite">
+    <p class="band-label">{{ request.user.get_full_name|default:request.user.username }}{% if status.label %} · {{ status.label }}{% endif %}</p>
+    <p class="band-title">{{ status.title }}</p>
+    {% if status.detail %}<p class="band-detail">{{ status.detail }}</p>{% endif %}
+  </section>
+
+  {% if status.action %}
+    <a class="btn btn-lg" href="{% url 'scan_page' %}">{{ status.action }}</a>
+  {% endif %}
+
+  {% for log in missing %}
+    <section class="band band-missing">
+      <p class="band-label">{{ log.work_date|date:"l d.m" }}</p>
+      <p class="band-title">Çıkış yok</p>
+      <p class="band-detail">Giriş {{ log.check_in_at|time:"H:i" }}. Çıkış saatini yöneticiniz girecek.</p>
+    </section>
+  {% endfor %}
+
+  <section class="section" aria-labelledby="my-week">
+    <div class="section-head">
+      <h2 id="my-week">Bu haftam</h2>
+      <p class="small muted">{{ monday|date:"d.m" }} haftası</p>
+    </div>
+    <ul class="rows">
+      {% for r in rows %}
+        <li class="{% if r.is_today %}today{% endif %}"{% if r.is_today %} aria-current="date"{% endif %}>
+          <div class="row-main">
+            <span><strong>{{ r.day_label }}</strong> <span class="muted num">{{ r.date|date:"d.m" }}</span>{% if r.is_today %} · bugün{% endif %}</span>
+            <span>{% if r.shift %}{{ r.shift.name }} <span class="muted num">{{ r.shift.start_time|time:"H:i" }}–{{ r.shift.end_time|time:"H:i" }}</span>{% else %}<span class="muted">İzinli</span>{% endif %}</span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="team-week">
+    <h2 id="team-week">Ekibin Bu Haftaki Planı</h2>
+    {% if team_plan %}
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Ekibin bu haftaki vardiyaları</caption>
+          <thead><tr><th scope="col">Çalışan</th>{% for label in day_labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for member in team_plan %}
+              <tr><th scope="row">{{ member.name }}</th>{% for shift_name in member.days %}<td{% if shift_name == "İzinli" %} class="muted"{% endif %}>{{ shift_name }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">Bu hafta için plan yok</p>
+    {% endif %}
+  </section>
+
+  <section class="section" aria-labelledby="my-logs">
+    <h2 id="my-logs">Son kayıtlarım</h2>
+    <ul class="rows">
+      {% for log in recent_logs %}
+        <li>
+          <div class="row-main">
+            <strong class="num">{{ log.work_date|date:"d.m.Y" }}</strong>
+            {% if log.status == "late" %}<span class="tag tag-late">Geç — {{ log.late_minutes }}&nbsp;dk</span>{% else %}<span class="tag tag-ontime">Zamanında</span>{% endif %}
+          </div>
+          <p class="row-meta">
+            {{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}
+            {% if log.check_out_at %} · çıkış {{ log.check_out_at|time:"H:i" }} · {{ log.worked_display }}{% else %} · çıkış yok{% endif %}
+          </p>
+        </li>
+      {% empty %}
+        <li class="empty">Henüz kaydınız yok</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <a class="btn btn-secondary btn-lg" href="{% url 'password_change' %}">Şifremi değiştir</a>
+{% endblock %}

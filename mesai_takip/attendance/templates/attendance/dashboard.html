@@ -1,0 +1,1082 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Bugün — Panama Takip{% endblock %}
+{% block page_class %}page-wide{% endblock %}
+
+{% block content %}
+<style>
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    background-color: #dbdbdbff;
+  }
+
+  .panama-dash,
+  .panama-dash *,
+  .panama-dash *::before,
+  .panama-dash *::after {
+    box-sizing: border-box;
+  }
+
+  .panama-dash {
+    --bg-surface: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border-hairline: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-primary: #1d4ed8;
+    --accent-green: #004c2b;
+    --accent-green-light: #005e36;
+    --accent-green-dark: #003b21;
+    --status-ok: #059669;
+    --status-warn: #d97706;
+    --status-danger: #dc2626;
+    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+    --shadow-hover: 0 10px 26px -10px rgba(15, 23, 42, 0.14);
+
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 100%;
+    padding: 6px 0 28px;
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  .panama-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 20px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panama-topbar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(180deg, #005e36, #004c2b);
+  }
+
+  .panama-topbar-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding-left: 6px;
+  }
+
+  .panama-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .panama-topbar h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--text-primary);
+  }
+
+  .panama-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: #ecfdf5;
+    color: #004c2b;
+    border: 1px solid #a7f3d0;
+  }
+
+  .panama-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #004c2b;
+    box-shadow: 0 0 0 3px rgba(0, 76, 43, 0.22);
+  }
+
+  .panama-date {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .panama-topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panama-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 8px 15px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    border: 1px solid transparent;
+    text-decoration: none;
+    transition: transform 0.14s ease, box-shadow 0.16s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .panama-btn:active {
+    transform: translateY(1px);
+  }
+
+  .panama-btn-primary {
+    background: #004c2b;
+    color: #ffffff;
+    box-shadow: 0 4px 12px -3px rgba(0, 76, 43, 0.45);
+  }
+
+  .panama-btn-primary:hover {
+    background: #003b21;
+    box-shadow: 0 6px 16px -4px rgba(0, 76, 43, 0.55);
+  }
+
+  .panama-btn-ghost {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border-color: var(--border-hairline);
+  }
+
+  .panama-btn-ghost:hover {
+    background: var(--bg-subtle);
+    border-color: var(--border-strong);
+  }
+
+  .panama-btn-ghost.is-active {
+    background: #eff6ff;
+    color: var(--accent-primary);
+    border-color: #93c5fd;
+    box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.12);
+  }
+
+  .panama-status-strip {
+    margin: 0;
+    padding: 11px 15px;
+    border-radius: 12px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .panama-status-strip:empty {
+    display: none;
+  }
+
+  .panama-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .panama-stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+
+  .panama-stat:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+
+  .panama-stat-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .panama-stat-num {
+    font-size: 1.85rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .panama-stat-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: var(--status-ok);
+    box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.14);
+  }
+
+  .panama-stat.is-late .panama-stat-dot {
+    background: var(--status-warn);
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.14);
+  }
+
+  .panama-stat.is-missing .panama-stat-dot {
+    background: var(--status-danger);
+    box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
+  }
+
+  .panama-stat.is-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+  }
+
+  .panama-stat.is-danger .panama-stat-dot {
+    background: var(--status-danger);
+    box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
+  }
+
+  .panama-stat.is-danger .panama-stat-num {
+    color: #b91c1c;
+  }
+
+  .panama-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .panama-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .panama-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+  }
+
+  .panama-panel-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  .panama-plan-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+
+  .panama-panel-body {
+    padding: 10px 18px 14px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .panama-panel-foot {
+    padding: 10px 18px;
+    border-top: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .panama-week-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .panama-week-range {
+    margin: 2px 0 12px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .panama-plan-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    background: var(--bg-surface);
+  }
+
+  .panama-plan-table {
+    width: 100%;
+    min-width: 560px;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+
+  .panama-plan-table th,
+  .panama-plan-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .panama-plan-table thead th {
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .panama-plan-table tbody tr:hover td,
+  .panama-plan-table tbody tr:hover th {
+    background: #f8fafc;
+  }
+
+  .panama-plan-table tbody tr:last-child th,
+  .panama-plan-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .panama-plan-table th:first-child,
+  .panama-plan-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    text-align: left;
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border-hairline);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .panama-plan-table thead th:first-child {
+    z-index: 2;
+    background: var(--bg-subtle);
+  }
+
+  .panama-panel .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .panama-panel .rows > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 12px 4px;
+    border-bottom: 1px solid #f1f5f9;
+    min-width: 0;
+    transition: background-color 0.14s ease;
+  }
+
+  .panama-panel .rows > li:hover {
+    background: #fafbfc;
+  }
+
+  .panama-panel .rows > li > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .panama-panel .rows > li:last-child {
+    border-bottom: none;
+  }
+
+  #today-logs > li {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px 4px;
+  }
+
+  #today-logs .row-tags,
+  #today-logs > li > div:has(.tag) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #today-logs .tag {
+    display: inline-flex;
+    align-items: center;
+    width: auto !important;
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  #today-logs .row-actions,
+  #today-logs .row-actions form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #today-logs .row-actions input[type="time"],
+  #today-logs .row-actions input[type="datetime-local"],
+  #today-logs .row-actions .btn {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    min-height: 42px;
+    box-sizing: border-box;
+  }
+
+  .panama-open-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .panama-open-form input[type="datetime-local"] {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    font-size: 0.85rem;
+    background: #ffffff;
+    color: var(--text-primary);
+  }
+
+  .panama-missing-panel {
+    border-color: #fed7aa;
+  }
+
+  .panama-missing-panel .panama-panel-head {
+    background: #fff7ed;
+    border-bottom-color: #fed7aa;
+  }
+
+  @media (max-width: 960px) {
+    .panama-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .panama-dash {
+      gap: 12px;
+      padding: 0 0 22px;
+    }
+
+    .panama-topbar {
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .panama-topbar h1 {
+      font-size: 1.25rem;
+    }
+
+    .panama-topbar-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      gap: 8px;
+    }
+
+    .panama-topbar-actions .panama-btn {
+      width: 100%;
+      padding: 9px 10px;
+      font-size: 0.82rem;
+    }
+
+    .panama-stats {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .panama-stat {
+      padding: 12px 15px;
+      border-radius: 14px;
+    }
+
+    .panama-stat-num {
+      font-size: 1.5rem;
+    }
+
+    .panama-panel {
+      border-radius: 14px;
+    }
+
+    .panama-panel-head {
+      padding: 12px 14px;
+    }
+
+    .panama-panel-head .panama-btn {
+      width: 100%;
+    }
+
+    .panama-plan-controls {
+      width: 100%;
+    }
+
+    .panama-panel-body {
+      padding: 10px 14px 14px;
+    }
+
+    .panama-panel-foot {
+      padding: 9px 14px;
+    }
+
+    .panama-week-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+
+    .panama-week-tabs .panama-btn {
+      min-height: 36px;
+      padding: 6px 4px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+    }
+
+    .panama-panel .rows > li {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 10px 0;
+    }
+
+    .panama-panel .rows > li .row-actions {
+      width: 100%;
+      justify-content: flex-start;
+    }
+
+    .panama-open-form {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .panama-open-form input[type="datetime-local"],
+    .panama-open-form .btn {
+      width: 100%;
+    }
+  }
+
+  dialog#manual-dialog:not([open]) {
+    display: none;
+  }
+
+  dialog#manual-dialog[open] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 0;
+    max-width: 440px;
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+    z-index: 9999;
+  }
+
+  dialog#manual-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(3px);
+  }
+
+  dialog#manual-dialog .dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+    background: #ffffff;
+    color: #0f172a;
+  }
+
+  dialog#manual-dialog h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  dialog#manual-dialog p.muted {
+    margin: 0;
+    font-size: 0.875rem;
+    color: #64748b;
+  }
+
+  dialog#manual-dialog .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  dialog#manual-dialog label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  dialog#manual-dialog select,
+  dialog#manual-dialog input[type="time"] {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.92rem;
+  }
+
+  dialog#manual-dialog select:focus,
+  dialog#manual-dialog input[type="time"]:focus {
+    outline: none;
+    border-color: #004c2b;
+    box-shadow: 0 0 0 3px rgba(0, 76, 43, 0.15);
+  }
+
+  dialog#manual-dialog .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  dialog#manual-dialog .btn {
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: #004c2b;
+    color: #ffffff;
+  }
+
+  dialog#manual-dialog .btn:hover {
+    background: #003b21;
+  }
+
+  dialog#manual-dialog .btn-secondary {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #cbd5e1;
+  }
+
+  dialog#manual-dialog .btn-secondary:hover {
+    background: #e2e8f0;
+  }
+</style>
+
+<div class="panama-dash">
+  <header class="panama-topbar">
+    <div class="panama-topbar-left">
+      <div class="panama-title-row">
+        <h1>Bugün</h1>
+        <span class="panama-live-pill"><span class="panama-live-dot"></span>Canlı Takip</span>
+      </div>
+      <p class="panama-date">{{ today|date:"l, j F Y" }}</p>
+    </div>
+    <div class="panama-topbar-actions">
+      <button type="button" class="panama-btn panama-btn-ghost" id="enable-push-btn">Bildirimleri Aç</button>
+      <button type="button" class="panama-btn panama-btn-primary" data-open-dialog="manual-dialog">Manuel giriş ekle</button>
+    </div>
+  </header>
+
+  <p class="panama-status-strip" id="push-status" aria-live="polite"></p>
+
+  {% if unplanned_days %}
+    <p class="notice notice-warning" role="status">
+      Önümüzdeki 7 günde hiç kimseye vardiya atanmamış gün var:
+      {% for d in unplanned_days %}{{ d|date:"l d.m" }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+      Vardiyası olmayan gün QR ile giriş yapılamaz. <a href="{% url 'dashboard_plan' %}">Planı aç</a>
+    </p>
+  {% endif %}
+
+  <div class="panama-stats" role="group" aria-label="Bugünün özeti">
+    <div class="panama-stat">
+      <span class="panama-stat-label"><span class="panama-stat-dot"></span>İçeride</span>
+      <span class="panama-stat-num">{{ counts.in }}</span>
+    </div>
+    <div class="panama-stat is-late">
+      <span class="panama-stat-label"><span class="panama-stat-dot"></span>Geç</span>
+      <span class="panama-stat-num">{{ counts.late }}</span>
+    </div>
+    <div class="panama-stat is-missing{% if counts.missing %} is-danger{% endif %}">
+      <span class="panama-stat-label"><span class="panama-stat-dot"></span>Çıkış yok</span>
+      <span class="panama-stat-num">{{ counts.missing }}</span>
+    </div>
+  </div>
+
+  <div class="panama-grid">
+    <section class="panama-panel" aria-labelledby="today-logs-title">
+      <div class="panama-panel-head">
+        <h2 id="today-logs-title">Bugünkü kayıtlar</h2>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows rows-log" id="today-logs">
+          {% include "attendance/_today_logs.html" %}
+        </ul>
+      </div>
+      <div class="panama-panel-foot">
+        <span id="poll-status" aria-live="polite">Otomatik yenileme: her 10 saniyede bir</span>
+      </div>
+    </section>
+
+    <section class="panama-panel" aria-labelledby="activity-title">
+      <div class="panama-panel-head">
+        <h2 id="activity-title">Son hareketler</h2>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows" id="activity-list" aria-live="polite">
+          {% include "attendance/_activity.html" %}
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="panama-panel" aria-labelledby="team-four-weeks-title">
+    <div class="panama-panel-head">
+      <h2 id="team-four-weeks-title">Ekibin Haftalık Planı</h2>
+      <div class="panama-plan-controls">
+        <div class="panama-week-tabs" role="tablist" aria-label="Hafta seçimi">
+          {% for wk in four_week_team_plans %}
+            <button
+              type="button"
+              class="panama-btn panama-btn-ghost{% if forloop.first %} is-active{% endif %}"
+              role="tab"
+              data-week-tab="{{ wk.week_number }}"
+              aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+              {{ wk.week_number }}. Hafta
+            </button>
+          {% endfor %}
+        </div>
+        <a
+          href="{% url 'dashboard_plan' %}?hafta=1"
+          id="edit-plan-link"
+          data-plan-base-url="{% url 'dashboard_plan' %}"
+          class="panama-btn panama-btn-primary">
+          Vardiya planını düzenle
+        </a>
+      </div>
+    </div>
+    <div class="panama-panel-body">
+      {% for wk in four_week_team_plans %}
+        <div data-week-panel="{{ wk.week_number }}"{% if not forloop.first %} hidden{% endif %}>
+          <p class="panama-week-range">{{ wk.label }}</p>
+          {% if wk.team_plan %}
+            <div class="panama-plan-scroll">
+              <table class="panama-plan-table">
+                <caption class="visually-hidden">Ekibin {{ wk.label }} vardiyaları</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Çalışan</th>
+                    {% for label in day_labels %}
+                      <th scope="col">{{ label }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for member in wk.team_plan %}
+                    <tr>
+                      <th scope="row">{{ member.name }}</th>
+                      {% for shift_name in member.days %}
+                        <td{% if shift_name == "İzinli" %} class="muted"{% endif %}>{{ shift_name }}</td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="muted">{{ wk.label }} için plan yok</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if open_logs %}
+    <section class="panama-panel panama-missing-panel" aria-labelledby="open-logs-title">
+      <div class="panama-panel-head">
+        <h2 id="open-logs-title">Çıkışı yapılmamış önceki kayıtlar</h2>
+        <span class="small muted">Çıkış saatini girin; sistem saat uydurmaz</span>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows rows-log">
+          {% for log in open_logs %}
+            <li>
+              <div>
+                <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
+                <p class="row-meta">{{ log.work_date|date:"d.m.Y" }} · {{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
+              </div>
+              <div>
+                {% if log.state == "Çıkış yok" %}<span class="tag tag-missing">Çıkış yok</span>{% else %}<span class="tag tag-in">İçeride</span>{% endif %}
+              </div>
+              <div class="row-actions">
+                <form class="panama-open-form" method="post" action="{% url 'dashboard_manual_check_out' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="log_id" value="{{ log.id }}">
+                  <label class="visually-hidden" for="open-out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
+                  <input type="datetime-local" id="open-out-{{ log.id }}" name="check_out_at" required>
+                  <button type="submit" class="btn btn-secondary" data-busy-text="Kaydediliyor…">Çıkışı kaydet</button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+</div>
+
+<dialog id="manual-dialog" aria-labelledby="manual-title">
+  <form method="post" action="{% url 'dashboard_manual_check_in' %}" class="dialog-body">
+    {% csrf_token %}
+    <h2 id="manual-title">Manuel giriş ekle</h2>
+    <p class="muted">Konum veya kamera sorunu yaşayan çalışanı, gerçekte geldiği saatle kaydeder</p>
+    <div class="field">
+      <label for="manual-employee">Çalışan</label>
+      <select name="employee" id="manual-employee" required>
+        <option value="">Seçin…</option>
+        {% for emp in employees %}<option value="{{ emp.id }}">{{ emp.get_full_name|default:emp.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="manual-shift">Vardiya</label>
+      <select name="shift" id="manual-shift" required>
+        <option value="">Seçin…</option>
+        {% for s in shifts %}<option value="{{ s.id }}">{{ s.name }} ({{ s.start_time|time:"H:i" }}–{{ s.end_time|time:"H:i" }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="manual-time">Gerçek giriş saati</label>
+      <input type="time" name="time" id="manual-time" value="{% now 'H:i' %}">
+    </div>
+    <div class="btn-row">
+      <button type="submit" class="btn" data-busy-text="Kaydediliyor…">Girişi kaydet</button>
+      <button type="button" class="btn btn-secondary" data-close-dialog>Vazgeç</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="panel-config" data-stamp="{{ activity_stamp }}" hidden></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const tabs = document.querySelectorAll("[data-week-tab]");
+    const panels = document.querySelectorAll("[data-week-panel]");
+    const editLink = document.getElementById("edit-plan-link");
+    const planBaseUrl = editLink ? editLink.dataset.planBaseUrl : "";
+    if (!tabs.length || !panels.length) return;
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.getAttribute("data-week-tab");
+        tabs.forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.getAttribute("data-week-panel") !== target;
+        });
+        if (editLink && planBaseUrl && target) {
+          editLink.href = `${planBaseUrl}?hafta=${encodeURIComponent(target)}`;
+        }
+      });
+    });
+  })();
+
+  (() => {
+    const url = "{% url 'latest_notifications_api' %}";
+    const statusEl = document.getElementById("poll-status");
+    let lastStamp = document.getElementById("panel-config").dataset.stamp;
+    let failures = 0;
+
+    function replaceUnlessEditing(id, html) {
+      const el = document.getElementById(id);
+      if (!el || el.contains(document.activeElement)) return false;
+      el.innerHTML = html;
+      return true;
+    }
+
+    async function poll() {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        failures = 0;
+        statusEl.textContent = "Son güncelleme " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+        if (data.stamp === lastStamp) return;
+        const a = replaceUnlessEditing("activity-list", data.activity_html);
+        const b = replaceUnlessEditing("today-logs", data.today_html);
+        if (a && b) lastStamp = data.stamp;
+      } catch (err) {
+        failures += 1;
+        if (failures >= 3) statusEl.textContent = "Bağlantı yok, liste güncel olmayabilir.";
+      }
+    }
+
+    setInterval(poll, 10000);
+    document.addEventListener("visibilitychange", poll);
+  })();
+
+  (() => {
+    const btn = document.getElementById("enable-push-btn");
+    const statusEl = document.getElementById("push-status");
+    const subscribeUrl = "{% url 'push_subscribe_api' %}";
+    const vapidPublicKey = "{{ VAPID_PUBLIC_KEY|default:''|escapejs }}";
+
+    function setPushStatus(text) {
+      if (statusEl) statusEl.textContent = text;
+    }
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp("(^|;)\\s*" + name + "\\s*=\\s*([^;]+)"));
+      return match ? decodeURIComponent(match.pop()) : "";
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function registerPushSubscription() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        setPushStatus("Bu tarayıcı arka plan bildirimlerini desteklemiyor.");
+        return;
+      }
+      if (!vapidPublicKey) {
+        setPushStatus("VAPID_PUBLIC_KEY ortam değişkeni tanımlı değil.");
+        return;
+      }
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setPushStatus("Bildirim izni verilmedi.");
+        return;
+      }
+
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+      }
+
+      const res = await fetch(subscribeUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        body: JSON.stringify(subscription.toJSON()),
+      });
+
+      if (!res.ok) {
+        setPushStatus("Abonelik sunucuya kaydedilemedi.");
+        return;
+      }
+      setPushStatus("Sekme kapalıyken de bildirim düşmesi aktif.");
+    }
+
+    if (btn) {
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          await registerPushSubscription();
+        } catch (err) {
+          setPushStatus("Bildirim kurulumu başarısız: " + (err && err.message ? err.message : "Hata"));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+      if (Notification.permission === "granted" && vapidPublicKey) {
+        try {
+          await registerPushSubscription();
+        } catch (e) {
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}

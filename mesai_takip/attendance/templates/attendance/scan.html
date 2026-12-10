@@ -1,0 +1,160 @@
+{% extends "attendance/base.html" %}
+{% load static %}
+
+{% block title %}{% if action == "check_out" %}Çıkış için okut{% else %}Giriş için okut{% endif %} — Panama Takip{% endblock %}
+
+{% block head %}
+<script src="{% static 'attendance/vendor/html5-qrcode-2.3.8.min.js' %}" defer></script>
+{% endblock %}
+
+{% block content %}
+{% if action == "done" %}
+<section class="band band-done" role="status">
+  <p class="band-label">Bugün</p>
+  <h1 class="band-title">Mesai tamamlandı</h1>
+  <p class="band-detail">{{ log.check_in_at|time:"H:i" }} – {{ log.check_out_at|time:"H:i" }} · {{ log.worked_display }}</p>
+</section>
+{% elif action == "no_shift" %}
+<section class="band band-off" role="status">
+  <p class="band-label">Bugün</p>
+  <h1 class="band-title">İzinlisiniz</h1>
+  <p class="band-detail">Aktif vardiya bulunamadı; QR ile giriş yapılamaz. Yanlışsa yöneticinize söyleyin.</p>
+</section>
+{% else %}
+<div class="page-head">
+  <h1>{% if action == "check_out" %}Çıkış için okut{% else %}Giriş için okut{% endif %}</h1>
+  <p>{% if action == "check_out" %}Giriş saatiniz {{ log.check_in_at|time:"H:i" }}. {% endif %}Kamerayı açın ve tezgâhtaki ekranda görünen kodu okutun.</p>
+</div>
+
+<p id="location-status" class="small muted" aria-live="polite">Konum alınıyor…</p>
+
+<button type="button" id="start-camera" class="btn btn-lg">Kamerayı aç</button>
+<div id="camera" class="camera" hidden>
+  <div id="reader" role="region" aria-label="Kamera görüntüsü"></div>
+  <p class="small muted" id="camera-hint">QR kodu beyaz çerçevenin içine getirin; okununca kendiliğinden gönderilir</p>
+</div>
+<div id="scan-result" aria-live="polite"></div>
+{% endif %}
+
+<a class="btn btn-secondary btn-lg" href="{% url 'profile' %}">Ana sayfaya dön</a>
+{% endblock %}
+
+{% block scripts %}
+{% if action == "check_in" or action == "check_out" %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const checkInUrl = "{% url 'check_in_api' %}";
+    const csrfToken = "{{ csrf_token }}";
+    const locationEl = document.getElementById("location-status");
+    const resultEl = document.getElementById("scan-result");
+    const startBtn = document.getElementById("start-camera");
+    const cameraEl = document.getElementById("camera");
+
+    const guideBox = (width, height) => {
+      const size = Math.max(120, Math.floor(Math.min(width, height) * 0.7));
+      return { width: size, height: size };
+    };
+
+    let position = null;
+    let busy = false;
+    let scanner = null;
+
+    function showResult(text, kind) {
+      resultEl.replaceChildren();
+      if (!text) return;
+      const p = document.createElement("p");
+      p.className = "notice notice-" + kind;
+      p.setAttribute("role", kind === "error" ? "alert" : "status");
+      p.textContent = text;
+      resultEl.append(p);
+    }
+
+    if ("geolocation" in navigator) {
+      navigator.geolocation.watchPosition(
+        (p) => {
+          position = p;
+          locationEl.textContent = "Konum hazır (±" + Math.round(p.coords.accuracy) + " m)";
+        },
+        (err) => {
+          locationEl.textContent =
+            err.code === err.PERMISSION_DENIED
+              ? "Konum izni gerekli. Tarayıcı ayarlarından bu siteye konum izni verin."
+              : "Konum alınamadı. Kapıya yakın durup birkaç saniye bekleyin.";
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
+      );
+    } else {
+      locationEl.textContent = "Bu tarayıcı konum bilgisi vermiyor. Başka bir tarayıcı deneyin.";
+    }
+
+    async function onDecode(text) {
+      if (busy) return;
+      if (!position) {
+        showResult("Konum henüz hazır değil. Birkaç saniye bekleyip tekrar okutun.", "warning");
+        return;
+      }
+      busy = true;
+      showResult("Gönderiliyor…", "info");
+      try {
+        const res = await fetch(checkInUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            qr_token: text,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          }),
+        });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (e) {
+          data = null;
+        }
+        if (res.ok && data && data.ok) {
+          showResult(data.message, "success");
+          if (scanner) await scanner.stop().catch(() => {});
+          cameraEl.hidden = true;
+          startBtn.hidden = true;
+          return;
+        }
+        showResult((data && data.error) || "Sunucuya ulaşılamadı. Tekrar deneyin.", "error");
+      } catch (e) {
+        showResult("Bağlantı hatası. İnternetinizi kontrol edip tekrar okutun.", "error");
+      }
+      setTimeout(() => {
+        busy = false;
+      }, 3000);
+    }
+
+    startBtn.addEventListener("click", async () => {
+      if (typeof Html5Qrcode === "undefined") {
+        showResult("QR okuyucu yüklenemedi. Sayfayı yenileyin.", "error");
+        return;
+      }
+      startBtn.disabled = true;
+      startBtn.textContent = "Kamera açılıyor…";
+      cameraEl.hidden = false;
+      scanner = scanner || new Html5Qrcode("reader");
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: guideBox },
+          onDecode,
+        );
+        startBtn.hidden = true;
+      } catch (e) {
+        cameraEl.hidden = true;
+        startBtn.disabled = false;
+        startBtn.textContent = "Kamerayı aç";
+        showResult("Kamera açılamadı. Tarayıcı ayarlarından kamera izni verin.", "error");
+      }
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

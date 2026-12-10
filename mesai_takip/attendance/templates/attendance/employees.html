@@ -1,0 +1,89 @@
+{% extends "attendance/base.html" %}
+{% block title %}Çalışanlar — Panama Takip{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Çalışanlar</h1>
+  <p>Hesaplar silinmez; ayrılan çalışanı pasife alın, kayıtları korunur</p>
+</div>
+
+<section class="section" aria-labelledby="add-title">
+  <h2 id="add-title">Hesap ekle</h2>
+  <form method="post" class="card form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_employee" />
+    {% for error in form.non_field_errors %}
+    <p class="notice notice-error" role="alert">{{ error }}</p>
+    {% endfor %}
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="id_full_name">Ad soyad</label>
+        <input type="text" id="id_full_name" name="full_name" value="{{ form.full_name.value|default_if_none:'' }}" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="id_username">Kullanıcı adı</label>
+        <input type="text" id="id_username" name="username" value="{{ form.username.value|default_if_none:'' }}" autocomplete="off" autocapitalize="none" spellcheck="false" required{% if form.username.errors %} aria-invalid="true" aria-describedby="username-error"{% endif %} />
+        {% if form.username.errors %}
+        <p class="error" id="username-error" role="alert">{{ form.username.errors.0 }}</p>
+        {% endif %}
+      </div>
+      <div class="field">
+        <label for="id_password">İlk şifre</label>
+        <input type="password" id="id_password" name="password" autocomplete="new-password" required aria-describedby="password-help{% if form.password.errors %} password-error{% endif %}"{% if form.password.errors %} aria-invalid="true"{% endif %} />
+        <p class="help" id="password-help">Çalışan ilk girişten sonra kendi şifresini seçebilir</p>
+        {% for error in form.password.errors %}
+        <p class="error" id="password-error" role="alert">{{ error }}</p>
+        {% endfor %}
+      </div>
+      <div class="field">
+        <label for="id_account_type">Hesap türü</label>
+        <select id="id_account_type" name="account_type">
+          <option value="employee"{% if form.account_type.value != "screen" %} selected{% endif %}>Çalışan</option>
+          <option value="screen"{% if form.account_type.value == "screen" %} selected{% endif %}>Ekran (QR tableti)</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="submit" class="btn" data-busy-text="Ekleniyor…">Hesabı ekle</button>
+    </div>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="list-title">
+  <h2 id="list-title">Kayıtlı hesaplar</h2>
+  <ul class="rows">
+    {% for emp in employees %}
+    <li>
+      <div class="row-main">
+        <div>
+          <strong>{{ emp.get_full_name|default:emp.username }}</strong>
+          <p class="row-meta">
+            {{ emp.username }}{% if emp.is_screen %} · Ekran hesabı{% endif %}{% if not emp.is_screen %}{% if emp.has_device_lock %} · Cihaza bağlı{% if emp.device_lock_at %} ({{ emp.device_lock_at|date:"d.m.Y H:i" }}){% endif %}{% else %} · Yeni cihaz bekleniyor{% endif %}{% endif %}
+          </p>
+        </div>
+        {% if emp.is_active %}<span class="tag tag-ontime">Aktif</span>{% else %}<span class="tag tag-out">Pasif</span>{% endif %}
+      </div>
+      <div class="row-actions">
+        {% if not emp.is_screen and emp.has_device_lock %}
+        <form method="post" style="display: inline">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="reset_device_lock" />
+          <input type="hidden" name="user_id" value="{{ emp.id }}" />
+          <button type="submit" class="btn btn-secondary">Cihazı sıfırla</button>
+        </form>
+        {% endif %}
+        <form method="post" style="display: inline">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="toggle_employee" />
+          <input type="hidden" name="user_id" value="{{ emp.id }}" />
+          <button type="submit" class="btn btn-secondary">{% if emp.is_active %}Pasife al{% else %}Aktif yap{% endif %}</button>
+        </form>
+      </div>
+    </li>
+    {% empty %}
+    <li class="empty">Henüz çalışan yok</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

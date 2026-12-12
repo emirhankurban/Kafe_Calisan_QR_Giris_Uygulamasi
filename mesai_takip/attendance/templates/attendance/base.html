@@ -121,7 +121,8 @@
       <a href="{% url 'dashboard_plan' %}"{% if current == "dashboard_plan" %} aria-current="page"{% endif %}>Vardiya Planı</a>
       <a href="{% url 'shifts_manage' %}"{% if current == "shifts_manage" %} aria-current="page"{% endif %}>Vardiyalar</a>
       <a href="{% url 'employees_manage' %}"{% if current == "employees_manage" %} aria-current="page"{% endif %}>Çalışanlar</a>
-      <a href="{% url 'history' %}"{% if current == "history" %} aria-current="page"{% endif %}>Geçmiş</a>
+      <a href="{% url 'history' %}"{% if current == "history" %} aria-current="page"{% endif %}>Mesai Geçmişi</a>
+      <a href="{% url 'payroll' %}"{% if current == "payroll" %} aria-current="page"{% endif %}>Hakediş</a>
       <a href="{% url 'qr_display' %}"{% if current == "qr_display" %} aria-current="page"{% endif %}>QR Ekranı</a>
     </nav>
     {% endif %}

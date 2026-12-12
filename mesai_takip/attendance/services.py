@@ -1,16 +1,32 @@
+import calendar
 import json
 import logging
 import math
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.utils import timezone
 from pywebpush import WebPushException, webpush
 
-from .models import AttendanceLog, PushSubscription, WeeklyShiftPlan, WorkplaceSetting
+from .models import (
+    Announcement,
+    AttendanceLog,
+    ChecklistTemplateItem,
+    EmployeeCompensation,
+    EmployeeReminderLog,
+    MissingCheckoutReminderLog,
+    PayrollAdjustment,
+    PushSubscription,
+    ShiftChecklistRecord,
+    ShiftPreference,
+    ShiftSwapRequest,
+    WeeklyShiftPlan,
+    WorkplaceSetting,
+)
 from .permissions import SCREEN_GROUP
 from .qr_utils import verify_qr_payload
 
@@ -110,7 +126,7 @@ def check_out_message(log):
     return f"{display_name(log.user)} saat {hhmm} çıkış yaptı. Çalışılan süre: {log.worked_display}."
 
 
-def send_staff_push_notification(title, body, url="/"):
+def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
     public_key = getattr(settings, "VAPID_PUBLIC_KEY", "")
     private_key = getattr(settings, "VAPID_PRIVATE_KEY", "")
     subject = getattr(settings, "VAPID_ADMIN_EMAIL", "mailto:admin@example.com")
@@ -119,9 +135,6 @@ def send_staff_push_notification(title, body, url="/"):
         return
 
     payload = json.dumps({"title": title, "body": body, "url": url})
-    subscriptions = list(
-        PushSubscription.objects.filter(user__is_active=True, user__is_staff=True)
-    )
     for sub in subscriptions:
         try:
             webpush(
@@ -140,8 +153,22 @@ def send_staff_push_notification(title, body, url="/"):
             logger.warning("Web Push beklenmeyen hata (id=%s): %s", sub.id, exc)
 
 
+def send_staff_push_notification(title, body, url="/"):
+    subs = list(PushSubscription.objects.filter(user__is_active=True, user__is_staff=True))
+    _send_push_to_subscriptions(subs, title, body, url=url)
+
+
+def send_user_push_notification(user, title, body, url="/"):
+    subs = list(PushSubscription.objects.filter(user=user, user__is_active=True))
+    _send_push_to_subscriptions(subs, title, body, url=url)
+
+
 def _schedule_staff_push(title, body, url="/"):
     transaction.on_commit(lambda: send_staff_push_notification(title, body, url=url))
+
+
+def _schedule_user_push(user, title, body, url="/"):
+    transaction.on_commit(lambda: send_user_push_notification(user, title, body, url=url))
 
 
 def record_check_in(user, *, at, shift, source, distance=0.0):
@@ -199,7 +226,108 @@ def shift_end_datetime(log):
     if log.shift is None:
         return None
     end_day = log.work_date + timedelta(days=1) if log.shift.crosses_midnight else log.work_date
-    return timezone.make_aware(datetime.combine(end_day, log.shift.end_time))
+    tz = timezone.get_current_timezone()
+    return timezone.make_aware(datetime.combine(end_day, log.shift.end_time), tz)
+
+
+def _reminder_deadline_datetime(log, tz):
+    if log.shift is not None:
+        end_day = log.work_date + timedelta(days=1) if log.shift.crosses_midnight else log.work_date
+        return timezone.make_aware(datetime.combine(end_day, log.shift.end_time), tz)
+    return timezone.make_aware(datetime.combine(log.work_date, time(23, 59)), tz)
+
+
+def missing_checkout_reminder_message(log):
+    name = display_name(log.user)
+    in_hhmm = timezone.localtime(log.check_in_at).strftime("%H:%M")
+    date_str = log.work_date.strftime("%d.%m.%Y")
+    if log.shift is not None:
+        shift_end_hhmm = log.shift.end_time.strftime("%H:%M")
+        return (
+            f"{name} ({log.shift.name}, bitiş {shift_end_hhmm}) için {date_str} "
+            f"girişi ({in_hhmm}) sonrası çıkış kaydı bulunmuyor."
+        )
+    return f"{name} için {date_str} girişi ({in_hhmm}) sonrası çıkış kaydı bulunmuyor."
+
+
+def dispatch_missing_checkout_reminders(now=None):
+    now = now or timezone.now()
+    tz = timezone.get_current_timezone()
+    local_now = timezone.localtime(now, tz)
+    since_date = local_now.date() - timedelta(days=14)
+
+    open_logs = (
+        AttendanceLog.objects.filter(
+            check_out_at__isnull=True,
+            work_date__gte=since_date,
+            work_date__lte=local_now.date(),
+            missing_checkout_reminder__isnull=True,
+        )
+        .select_related("user", "shift")
+        .order_by("work_date", "check_in_at")
+    )
+
+    sent_count = 0
+    for log in open_logs:
+        deadline = _reminder_deadline_datetime(log, tz)
+        if local_now < deadline:
+            continue
+
+        created = False
+        try:
+            with transaction.atomic():
+                _, created = MissingCheckoutReminderLog.objects.get_or_create(attendance_log=log)
+                if created:
+                    _schedule_staff_push(
+                        "Gün Sonu Eksik Çıkış Hatırlatması",
+                        missing_checkout_reminder_message(log),
+                        url="/dashboard/",
+                    )
+                    _schedule_user_push(
+                        log.user,
+                        "Çıkış QR Hatırlatması",
+                        f"{log.shift.name if log.shift else 'Vardiyanız'} sona erdi. Çıkış QR kodunu okutmayı unutmayın.",
+                        url="/scan/",
+                    )
+        except IntegrityError:
+            created = False
+
+        if created:
+            sent_count += 1
+
+    return sent_count
+
+
+def dispatch_shift_start_reminders(now=None, lead_minutes=30):
+    now = now or timezone.now()
+    tz = timezone.get_current_timezone()
+    local_now = timezone.localtime(now, tz)
+    today = local_now.date()
+
+    plans = WeeklyShiftPlan.objects.filter(
+        week_start=monday_of(today),
+        day_of_week=today.weekday(),
+        user__is_active=True,
+        user__is_staff=False,
+    ).select_related("user", "shift")
+
+    for plan in plans:
+        shift_start = timezone.make_aware(datetime.combine(today, plan.shift.start_time), tz)
+        diff_minutes = (shift_start - local_now).total_seconds() / 60.0
+        if 0 < diff_minutes <= lead_minutes:
+            if not AttendanceLog.objects.filter(user=plan.user, work_date=today).exists():
+                _, created = EmployeeReminderLog.objects.get_or_create(
+                    user=plan.user,
+                    work_date=today,
+                    kind="shift_before_30m",
+                )
+                if created:
+                    _schedule_user_push(
+                        plan.user,
+                        "Vardiya Hatırlatması",
+                        f"{plan.shift.name} vardiyanız {plan.shift.start_time:%H:%M} saatinde başlıyor.",
+                        url="/scan/",
+                    )
 
 
 def open_night_log(user, at):
@@ -276,17 +404,36 @@ def employee_status(user, now=None):
 
     if action == ACTION_CHECK_OUT:
         prefix = "dün " if log.work_date != today else ""
-        return {"kind": "in", "label": _shift_label(log.shift), "title": "İçeridesiniz",
-                "detail": f"Giriş: {prefix}{hhmm(log.check_in_at)}", "action": "Çıkış için okut"}
+        return {
+            "kind": "in",
+            "label": _shift_label(log.shift),
+            "title": "İçeridesiniz",
+            "detail": f"Giriş: {prefix}{hhmm(log.check_in_at)}",
+            "action": "Çıkış için okut",
+        }
     if action == ACTION_CHECK_IN:
-        return {"kind": "todo", "label": _shift_label(planned_shift(user, today)),
-                "title": "Henüz giriş yapmadınız", "detail": "", "action": "Giriş için okut"}
+        return {
+            "kind": "todo",
+            "label": _shift_label(planned_shift(user, today)),
+            "title": "Henüz giriş yapmadınız",
+            "detail": "",
+            "action": "Giriş için okut",
+        }
     if action == ACTION_DONE:
-        return {"kind": "done", "label": "Bugün", "title": "Mesai tamamlandı",
-                "detail": f"{hhmm(log.check_in_at)} – {hhmm(log.check_out_at)} · {log.worked_display}",
-                "action": None}
-    return {"kind": "off", "label": "Bugün", "title": "İzinlisiniz",
-            "detail": "Bugün vardiyanız yok; QR ile giriş yapılamaz.", "action": None}
+        return {
+            "kind": "done",
+            "label": "Bugün",
+            "title": "Mesai tamamlandı",
+            "detail": f"{hhmm(log.check_in_at)} – {hhmm(log.check_out_at)} · {log.worked_display}",
+            "action": None,
+        }
+    return {
+        "kind": "off",
+        "label": "Bugün",
+        "title": "İzinlisiniz",
+        "detail": "Bugün vardiyanız yok; QR ile giriş yapılamaz.",
+        "action": None,
+    }
 
 
 def missing_checkouts(user, now=None, days=7):
@@ -381,3 +528,327 @@ def activity_events(limit=15):
 def activity_stamp():
     agg = AttendanceLog.objects.aggregate(count=Count("id"), last_in=Max("check_in_at"), last_out=Max("check_out_at"))
     return f"{agg['count']}|{agg['last_in']}|{agg['last_out']}"
+
+
+# --- YENİ ÖZELLİK SERVİSLERİ ---
+
+
+def active_announcements(today=None):
+    today = today or timezone.localdate()
+    return Announcement.objects.filter(is_active=True).filter(
+        Q(expires_on__isnull=True) | Q(expires_on__gte=today)
+    )
+
+
+def ensure_default_checklist_items():
+    if ChecklistTemplateItem.objects.exists():
+        return
+    defaults = [
+        (ChecklistTemplateItem.STAGE_OPENING, "Kasa ve POS cihazları açıldı / kontrol edildi", 10),
+        (ChecklistTemplateItem.STAGE_OPENING, "Bar ve salon tezgâh temizliği kontrol edildi", 20),
+        (ChecklistTemplateItem.STAGE_OPENING, "Kahve makinesi ve ekipmanlar hazırlandı", 30),
+        (ChecklistTemplateItem.STAGE_CLOSING, "Kasa kapanışı ve Z raporu alındı", 10),
+        (ChecklistTemplateItem.STAGE_CLOSING, "Mutfak / bar ekipmanları kapatıldı ve temizlendi", 20),
+        (ChecklistTemplateItem.STAGE_CLOSING, "Işıklar, klima ve kapı kilitleri kontrol edildi", 30),
+    ]
+    for stage, title, order in defaults:
+        ChecklistTemplateItem.objects.create(stage=stage, title=title, sort_order=order)
+
+
+def employee_checklist_context(user, now=None):
+    ensure_default_checklist_items()
+    now = now or timezone.now()
+    today = timezone.localtime(now).date()
+    today_log = (
+        AttendanceLog.objects.filter(user=user, work_date=today)
+        .select_related("shift")
+        .first()
+    )
+    if today_log is None:
+        today_log = open_night_log(user, now)
+    if today_log is None:
+        return None
+
+    stage = (
+        ChecklistTemplateItem.STAGE_CLOSING
+        if today_log.check_out_at is not None
+        else ChecklistTemplateItem.STAGE_OPENING
+    )
+    stage_label = "Kapanış / Çıkış" if stage == ChecklistTemplateItem.STAGE_CLOSING else "Açılış / Giriş"
+
+    items_qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=stage)
+    if today_log.shift_id:
+        items_qs = items_qs.filter(Q(shift_id=today_log.shift_id) | Q(shift__isnull=True))
+    else:
+        items_qs = items_qs.filter(shift__isnull=True)
+
+    items = list(items_qs.order_by("sort_order", "id"))
+    record = ShiftChecklistRecord.objects.filter(attendance_log=today_log, stage=stage).first()
+
+    if not items and record is None:
+        return None
+
+    return {
+        "log": today_log,
+        "stage": stage,
+        "stage_label": stage_label,
+        "items": items,
+        "record": record,
+    }
+
+
+def submit_shift_checklist(*, user, log, stage, selected_ids, note=""):
+    if stage not in (ChecklistTemplateItem.STAGE_OPENING, ChecklistTemplateItem.STAGE_CLOSING):
+        raise AttendanceError("Geçersiz kontrol listesi aşaması.")
+    if ShiftChecklistRecord.objects.filter(attendance_log=log, stage=stage).exists():
+        raise AttendanceError("Bu vardiya aşaması için kontrol listesi zaten onaylanmış.")
+
+    items_qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=stage)
+    if log.shift_id:
+        items_qs = items_qs.filter(Q(shift_id=log.shift_id) | Q(shift__isnull=True))
+    else:
+        items_qs = items_qs.filter(shift__isnull=True)
+    items = list(items_qs)
+
+    selected_int_ids = set()
+    for raw in selected_ids:
+        try:
+            selected_int_ids.add(int(raw))
+        except (TypeError, ValueError):
+            continue
+
+    missing_required = [it.title for it in items if it.is_required and it.id not in selected_int_ids]
+    if missing_required:
+        raise AttendanceError(f"Zorunlu madde eksik: {missing_required[0]}")
+
+    completed_titles = [it.title for it in items if it.id in selected_int_ids]
+    with transaction.atomic():
+        record = ShiftChecklistRecord.objects.create(
+            attendance_log=log,
+            stage=stage,
+            completed_items=completed_titles,
+            note=note[:300],
+            completed_by=user,
+        )
+        stage_text = "Kapanış" if stage == ChecklistTemplateItem.STAGE_CLOSING else "Açılış"
+        _schedule_staff_push(
+            f"{stage_text} Kontrol Listesi Tamamlandı",
+            f"{display_name(user)} ({len(completed_titles)}/{len(items)} madde) onayladı.",
+            url="/dashboard/",
+        )
+    return record
+
+
+def create_swap_request(*, requester, target_user, requester_date, target_date, note=""):
+    today = timezone.localdate()
+    if requester == target_user:
+        raise AttendanceError("Kendinizle vardiya takası yapamazsınız.")
+    if requester_date < today or target_date < today:
+        raise AttendanceError("Geçmiş tarihler için takas talebi oluşturulamaz.")
+
+    req_shift = planned_shift(requester, requester_date)
+    tgt_shift = planned_shift(target_user, target_date)
+    if not req_shift and not tgt_shift:
+        raise AttendanceError("Seçilen tarihlerde iki çalışanın da planlı vardiyası bulunmuyor.")
+
+    with transaction.atomic():
+        swap = ShiftSwapRequest.objects.create(
+            requester=requester,
+            target_user=target_user,
+            requester_date=requester_date,
+            target_date=target_date,
+            requester_shift=req_shift,
+            target_shift=tgt_shift,
+            note=(note or "").strip()[:250],
+            status=ShiftSwapRequest.STATUS_PENDING_PEER,
+        )
+        _schedule_user_push(
+            target_user,
+            "Yeni Vardiya Takas Talebi",
+            f"{display_name(requester)}, {requester_date:%d.%m} ile {target_date:%d.%m} vardiyasını takas etmek istiyor.",
+            url="/",
+        )
+    return swap
+
+
+def cancel_swap_request(swap, *, actor):
+    if swap.requester_id != actor.id:
+        raise AttendanceError("Bu talebi iptal etme yetkiniz yok.")
+    if not swap.is_open:
+        raise AttendanceError("Sonuçlanmış bir takas talebi iptal edilemez.")
+    swap.status = ShiftSwapRequest.STATUS_CANCELLED
+    swap.save(update_fields=["status", "updated_at"])
+
+
+def respond_swap_request_peer(swap, *, actor, accept):
+    if swap.target_user_id != actor.id:
+        raise AttendanceError("Bu talebi yanıtlama yetkiniz yok.")
+    if swap.status != ShiftSwapRequest.STATUS_PENDING_PEER:
+        raise AttendanceError("Bu talep artık arkadaş onayı aşamasında değil.")
+
+    with transaction.atomic():
+        if accept:
+            swap.status = ShiftSwapRequest.STATUS_PENDING_STAFF
+            swap.save(update_fields=["status", "updated_at"])
+            _schedule_staff_push(
+                "Vardiya Takası Yönetici Onayı Bekliyor",
+                f"{display_name(swap.requester)} ↔ {display_name(swap.target_user)} ({swap.requester_date:%d.%m} / {swap.target_date:%d.%m}) takası onayınızı bekliyor.",
+                url="/dashboard/",
+            )
+        else:
+            swap.status = ShiftSwapRequest.STATUS_REJECTED
+            swap.save(update_fields=["status", "updated_at"])
+            _schedule_user_push(
+                swap.requester,
+                "Vardiya Takası Reddedildi",
+                f"{display_name(swap.target_user)} vardiya takas talebinizi reddetti.",
+                url="/",
+            )
+
+
+def decide_swap_request_staff(swap, *, approve):
+    if swap.status != ShiftSwapRequest.STATUS_PENDING_STAFF:
+        raise AttendanceError("Bu talep yönetici onayı aşamasında değil.")
+
+    with transaction.atomic():
+        if not approve:
+            swap.status = ShiftSwapRequest.STATUS_REJECTED
+            swap.save(update_fields=["status", "updated_at"])
+            for person in (swap.requester, swap.target_user):
+                _schedule_user_push(
+                    person,
+                    "Vardiya Takası Reddedildi",
+                    f"{swap.requester_date:%d.%m} ↔ {swap.target_date:%d.%m} vardiya takası yönetici tarafından reddedildi.",
+                    url="/",
+                )
+            return
+
+        req_monday = monday_of(swap.requester_date)
+        req_dow = swap.requester_date.weekday()
+        tgt_monday = monday_of(swap.target_date)
+        tgt_dow = swap.target_date.weekday()
+
+        req_plan = WeeklyShiftPlan.objects.filter(
+            week_start=req_monday, user=swap.requester, day_of_week=req_dow
+        ).first()
+        tgt_plan = WeeklyShiftPlan.objects.filter(
+            week_start=tgt_monday, user=swap.target_user, day_of_week=tgt_dow
+        ).first()
+
+        req_shift_id = req_plan.shift_id if req_plan else None
+        tgt_shift_id = tgt_plan.shift_id if tgt_plan else None
+
+        if req_plan:
+            req_plan.delete()
+        if tgt_plan:
+            tgt_plan.delete()
+
+        if tgt_shift_id:
+            WeeklyShiftPlan.objects.create(
+                week_start=req_monday,
+                user=swap.requester,
+                day_of_week=req_dow,
+                shift_id=tgt_shift_id,
+            )
+        if req_shift_id:
+            WeeklyShiftPlan.objects.create(
+                week_start=tgt_monday,
+                user=swap.target_user,
+                day_of_week=tgt_dow,
+                shift_id=req_shift_id,
+            )
+
+        swap.status = ShiftSwapRequest.STATUS_APPROVED
+        swap.save(update_fields=["status", "updated_at"])
+
+        for person in (swap.requester, swap.target_user):
+            _schedule_user_push(
+                person,
+                "Vardiya Takası Onaylandı",
+                f"{swap.requester_date:%d.%m} ↔ {swap.target_date:%d.%m} vardiya takasınız onaylandı ve plana işlendi.",
+                url="/",
+            )
+
+
+def preferences_map_for_dates(days, employees):
+    if not days or not employees:
+        return {}
+    prefs = ShiftPreference.objects.filter(
+        target_date__in=days,
+        user__in=employees,
+    ).select_related("user")
+    return {(p.user_id, p.target_date): p for p in prefs}
+
+
+def calculate_monthly_payroll(year, month, employees):
+    last_day = calendar.monthrange(year, month)[1]
+    start = date(year, month, 1)
+    end = date(year, month, last_day)
+
+    rates = {c.user_id: c.hourly_rate for c in EmployeeCompensation.objects.filter(user__in=employees)}
+
+    logs = AttendanceLog.objects.filter(user__in=employees, work_date__range=(start, end))
+    minutes_by_user = {u.id: 0 for u in employees}
+    days_by_user = {u.id: 0 for u in employees}
+    for log in logs:
+        days_by_user[log.user_id] += 1
+        if log.worked_minutes is not None:
+            minutes_by_user[log.user_id] += log.worked_minutes
+
+    adjustments = list(
+        PayrollAdjustment.objects.filter(
+            period_year=year,
+            period_month=month,
+            user__in=employees,
+        ).select_related("user")
+    )
+    bonus_by_user = {u.id: Decimal("0.00") for u in employees}
+    advance_by_user = {u.id: Decimal("0.00") for u in employees}
+    for adj in adjustments:
+        if adj.kind == PayrollAdjustment.KIND_BONUS:
+            bonus_by_user[adj.user_id] += adj.amount
+        else:
+            advance_by_user[adj.user_id] += adj.amount
+
+    rows = []
+    total_gross = Decimal("0.00")
+    total_bonus = Decimal("0.00")
+    total_advance = Decimal("0.00")
+    total_net = Decimal("0.00")
+
+    for u in employees:
+        mins = minutes_by_user[u.id]
+        rate = rates.get(u.id, Decimal("0.00"))
+        hours_decimal = Decimal(mins) / Decimal(60)
+        gross = (hours_decimal * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        bonus = bonus_by_user[u.id]
+        advance = advance_by_user[u.id]
+        net = (gross + bonus - advance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        total_gross += gross
+        total_bonus += bonus
+        total_advance += advance
+        total_net += net
+
+        rows.append(
+            {
+                "id": u.id,
+                "employee": display_name(u),
+                "days": days_by_user[u.id],
+                "minutes": mins,
+                "worked_display": f"{mins // 60} sa {mins % 60} dk",
+                "hourly_rate": rate,
+                "gross_pay": gross,
+                "bonus_total": bonus,
+                "advance_total": advance,
+                "net_pay": net,
+            }
+        )
+
+    totals = {
+        "gross": total_gross,
+        "bonus": total_bonus,
+        "advance": total_advance,
+        "net": total_net,
+    }
+    return rows, totals, adjustments

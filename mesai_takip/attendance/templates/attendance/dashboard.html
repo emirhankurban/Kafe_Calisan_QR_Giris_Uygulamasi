@@ -754,6 +754,43 @@
     </p>
   {% endif %}
 
+  {% if pending_swaps %}
+    <section class="panama-panel" style="border-color:#93c5fd;" aria-labelledby="swap-approvals-title">
+      <div class="panama-panel-head" style="background:#eff6ff; border-bottom-color:#bfdbfe;">
+        <h2 id="swap-approvals-title">Onay Bekleyen Vardiya Takasları ({{ pending_swaps|length }})</h2>
+        <span class="small muted">Onaylandığında haftalık plan otomatik güncellenir</span>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows">
+          {% for sw in pending_swaps %}
+            <li>
+              <div>
+                <strong>{{ sw.requester.get_full_name|default:sw.requester.username }}</strong>
+                ({{ sw.requester_date|date:"d.m.Y" }} · {{ sw.requester_shift.name|default:"İzinli" }})
+                ↔
+                <strong>{{ sw.target_user.get_full_name|default:sw.target_user.username }}</strong>
+                ({{ sw.target_date|date:"d.m.Y" }} · {{ sw.target_shift.name|default:"İzinli" }})
+                {% if sw.note %}<p class="row-meta">Not: {{ sw.note }}</p>{% endif %}
+              </div>
+              <div style="display:flex; gap:8px;">
+                <form method="post" action="{% url 'dashboard_swap_decide' sw.id %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="decision" value="approve">
+                  <button type="submit" class="panama-btn panama-btn-primary">Onayla</button>
+                </form>
+                <form method="post" action="{% url 'dashboard_swap_decide' sw.id %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="decision" value="reject">
+                  <button type="submit" class="panama-btn panama-btn-ghost">Reddet</button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+
   <div class="panama-stats" role="group" aria-label="Bugünün özeti">
     <div class="panama-stat">
       <span class="panama-stat-label"><span class="panama-stat-dot"></span>İçeride</span>
@@ -791,6 +828,73 @@
       <div class="panama-panel-body">
         <ul class="rows" id="activity-list" aria-live="polite">
           {% include "attendance/_activity.html" %}
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="panama-grid">
+    <section class="panama-panel" aria-labelledby="ann-panel-title">
+      <div class="panama-panel-head">
+        <h2 id="ann-panel-title">Ekip Duyuru Panosu</h2>
+      </div>
+      <div class="panama-panel-body">
+        <form method="post" action="{% url 'dashboard_announcement_create' %}" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+          {% csrf_token %}
+          <input type="text" name="title" placeholder="Duyuru başlığı (Örn. Hafta sonu yoğunluk / Kahve reçetesi)" required
+                 style="min-height:38px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:9px;">
+          <textarea name="body" rows="2" placeholder="Çalışanların ana sayfasında görünecek mesaj..." required
+                    style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:9px;"></textarea>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600;">
+              <input type="checkbox" name="is_urgent"> Acil / Önemli duyuru olarak vurgula
+            </label>
+            <button type="submit" class="panama-btn panama-btn-primary">Duyuruyu Yayınla</button>
+          </div>
+        </form>
+
+        <ul class="rows">
+          {% for ann in announcements %}
+            <li>
+              <div>
+                <strong>{% if ann.is_urgent %}🚨 {% endif %}{{ ann.title }}</strong>
+                <span class="small muted"> · {{ ann.created_at|date:"d.m H:i" }}</span>
+                <p class="row-meta" style="white-space:pre-line;">{{ ann.body }}</p>
+              </div>
+              <form method="post" action="{% url 'dashboard_announcement_delete' ann.id %}">
+                {% csrf_token %}
+                <button type="submit" class="panama-btn panama-btn-ghost" style="min-height:32px; padding:4px 10px; font-size:0.8rem;">Kaldır</button>
+              </form>
+            </li>
+          {% empty %}
+            <li class="empty">Aktif duyuru bulunmuyor.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section class="panama-panel" aria-labelledby="chk-panel-title">
+      <div class="panama-panel-head">
+        <h2 id="chk-panel-title">Açılış / Kapanış Kontrol Kayıtları</h2>
+        <a href="{% url 'shifts_manage' %}#checklist-manage-title" class="small">Maddeleri düzenle</a>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows">
+          {% for rec in recent_checklists %}
+            <li>
+              <div>
+                <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
+                · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
+                <span class="small muted"> · {{ rec.completed_at|date:"d.m H:i" }}</span>
+                <p class="row-meta">
+                  {{ rec.attendance_log.shift.name|default:"Vardiya" }}
+                  {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
+                </p>
+              </div>
+            </li>
+          {% empty %}
+            <li class="empty">Son 2 günde tamamlanan kontrol listesi yok.</li>
+          {% endfor %}
         </ul>
       </div>
     </section>

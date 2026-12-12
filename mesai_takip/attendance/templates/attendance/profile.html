@@ -3,6 +3,72 @@
 {% block title %}Ana Sayfa — Panama Takip{% endblock %}
 
 {% block content %}
+<style>
+  .emp-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .emp-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+  }
+  .emp-ann {
+    border-left: 4px solid #004c2b;
+    background: #f8fafc;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .emp-ann.is-urgent {
+    border-left-color: #dc2626;
+    background: #fef2f2;
+  }
+  .emp-ann-title {
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .emp-checklist-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    background: #f8fafc;
+    cursor: pointer;
+  }
+  .emp-checklist-item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    accent-color: #004c2b;
+  }
+  .emp-inline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .emp-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .emp-badge-wait { background: #fef3c7; color: #92400e; }
+  .emp-badge-ok { background: #dcfce7; color: #166534; }
+  .emp-badge-no { background: #fee2e2; color: #991b1b; }
+</style>
+
   <h1 class="visually-hidden">Ana sayfa</h1>
 
   <section class="band band-{{ status.kind }}" role="status" aria-live="polite">
@@ -13,6 +79,57 @@
 
   {% if status.action %}
     <a class="btn btn-lg" href="{% url 'scan_page' %}">{{ status.action }}</a>
+  {% endif %}
+
+  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 14px;">
+    <button type="button" id="emp-push-btn" class="btn btn-secondary" style="font-size:0.85rem;">Vardiya &amp; Çıkış Hatırlatıcılarını Aç</button>
+    <span id="emp-push-status" class="small muted" aria-live="polite"></span>
+  </div>
+
+  {% if announcements %}
+    <section class="emp-card" aria-labelledby="emp-ann-head">
+      <h2 id="emp-ann-head">Kafe Duyuruları</h2>
+      {% for ann in announcements %}
+        <div class="emp-ann{% if ann.is_urgent %} is-urgent{% endif %}">
+          <div class="emp-ann-title">
+            <span>{% if ann.is_urgent %}🚨 {% endif %}{{ ann.title }}</span>
+            <span class="small muted">{{ ann.created_at|date:"d.m H:i" }}</span>
+          </div>
+          <p style="margin:6px 0 0; font-size:0.9rem; white-space:pre-line;">{{ ann.body }}</p>
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if checklist %}
+    <section class="emp-card" aria-labelledby="emp-check-head">
+      <h2 id="emp-check-head">{{ checklist.stage_label }} Kontrol Listesi ({{ checklist.log.shift.name|default:"Vardiya" }})</h2>
+      {% if checklist.record %}
+        <p class="notice notice-success" role="status">
+          {{ checklist.stage_label }} kontrol listesi {{ checklist.record.completed_at|time:"H:i" }} saatinde tamamlandı.
+        </p>
+      {% elif checklist.items %}
+        <form method="post" action="{% url 'employee_checklist_submit' %}">
+          {% csrf_token %}
+          <input type="hidden" name="log_id" value="{{ checklist.log.id }}">
+          <input type="hidden" name="stage" value="{{ checklist.stage }}">
+          {% for item in checklist.items %}
+            <label class="emp-checklist-item">
+              <input type="checkbox" name="items" value="{{ item.id }}">
+              <span>
+                <strong>{{ item.title }}</strong>
+                {% if item.is_required %}<span class="small muted"> · zorunlu</span>{% endif %}
+              </span>
+            </label>
+          {% endfor %}
+          <div class="field" style="margin-top:8px;">
+            <label for="chk-note">Teslim / Eksik Notu (İsteğe bağlı)</label>
+            <input type="text" id="chk-note" name="note" placeholder="Örn. Süt stoğu azaldı, öğlen sevkiyat gelecek">
+          </div>
+          <button type="submit" class="btn" style="margin-top:8px;">Kontrol Listesini Onayla</button>
+        </form>
+      {% endif %}
+    </section>
   {% endif %}
 
   {% for log in missing %}
@@ -59,6 +176,129 @@
     {% endif %}
   </section>
 
+  <section class="emp-card" aria-labelledby="swap-head">
+    <h2 id="swap-head">Vardiya Takası</h2>
+    {% if incoming_swaps %}
+      <div style="margin-bottom:14px;">
+        <p class="small" style="font-weight:700; color:#92400e;">Size Gelen Takas Teklifleri</p>
+        {% for sw in incoming_swaps %}
+          <div style="padding:10px; border:1px solid #fde68a; background:#fffbeb; border-radius:10px; margin-top:6px;">
+            <strong>{{ sw.requester.get_full_name|default:sw.requester.username }}</strong> sizinle vardiya değiştirmek istiyor:<br>
+            <span class="small">
+              Kendi günü: <strong>{{ sw.requester_date|date:"d.m.Y" }}</strong> ({{ sw.requester_shift.name|default:"İzinli" }}) ↔
+              Sizin gününüz: <strong>{{ sw.target_date|date:"d.m.Y" }}</strong> ({{ sw.target_shift.name|default:"İzinli" }})
+            </span>
+            {% if sw.note %}<p class="small muted" style="margin:4px 0 0;">Not: {{ sw.note }}</p>{% endif %}
+            <div class="emp-inline-actions">
+              <form method="post" action="{% url 'employee_swap_respond' sw.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="decision" value="accept">
+                <button type="submit" class="btn">Kabul Et</button>
+              </form>
+              <form method="post" action="{% url 'employee_swap_respond' sw.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="decision" value="reject">
+                <button type="submit" class="btn btn-secondary">Reddet</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'employee_swap_create' %}" class="form">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          <label for="id_target_user">Değişim Yapılacak Arkadaş</label>
+          {{ swap_form.target_user }}
+        </div>
+        <div class="field">
+          <label for="id_requester_date">Sizin Vardiyanızın Tarihi</label>
+          {{ swap_form.requester_date }}
+        </div>
+        <div class="field">
+          <label for="id_target_date">Arkadaşınızın Tarihi</label>
+          {{ swap_form.target_date }}
+        </div>
+        <div class="field">
+          <label for="id_swap_note">Açıklama (İsteğe bağlı)</label>
+          <input type="text" id="id_swap_note" name="note" placeholder="Örn. Sınavım var, akşamla değiştirebilir miyiz?">
+        </div>
+      </div>
+      <button type="submit" class="btn" style="margin-top:8px;">Takas Talebi Gönder</button>
+    </form>
+
+    {% if my_swaps %}
+      <ul class="rows" style="margin-top:12px;">
+        {% for sw in my_swaps %}
+          <li>
+            <div class="row-main">
+              <span class="small">
+                <strong>{{ sw.requester.get_full_name|default:sw.requester.username }}</strong> ({{ sw.requester_date|date:"d.m" }} · {{ sw.requester_shift.name|default:"İzinli" }})
+                ↔
+                <strong>{{ sw.target_user.get_full_name|default:sw.target_user.username }}</strong> ({{ sw.target_date|date:"d.m" }} · {{ sw.target_shift.name|default:"İzinli" }})
+              </span>
+              {% if sw.status == "approved" %}
+                <span class="emp-badge emp-badge-ok">{{ sw.get_status_display }}</span>
+              {% elif sw.status == "rejected" or sw.status == "cancelled" %}
+                <span class="emp-badge emp-badge-no">{{ sw.get_status_display }}</span>
+              {% else %}
+                <span class="emp-badge emp-badge-wait">{{ sw.get_status_display }}</span>
+              {% endif %}
+            </div>
+            {% if sw.requester_id == request.user.id and sw.is_open %}
+              <form method="post" action="{% url 'employee_swap_respond' sw.id %}" style="margin-top:6px;">
+                {% csrf_token %}
+                <input type="hidden" name="decision" value="cancel">
+                <button type="submit" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Talebi İptal Et</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <section class="emp-card" aria-labelledby="pref-head">
+    <h2 id="pref-head">Müsaitlik &amp; İzin Tercihi Bildir</h2>
+    <p class="small muted" style="margin-top:0;">Yeni hafta planı yapılırken yöneticinize hangi gün izin veya hangi vardiyayı istediğinizi önceden bildirin.</p>
+    <form method="post" action="{% url 'employee_preference_save' %}" class="form">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          <label for="id_pref_date">Tarih</label>
+          {{ pref_form.target_date }}
+        </div>
+        <div class="field">
+          <label for="id_preference_type">Tercih Türü</label>
+          {{ pref_form.preference_type }}
+        </div>
+        <div class="field">
+          <label for="id_pref_note">Kısa Not</label>
+          <input type="text" id="id_pref_note" name="note" placeholder="Örn. 14:00'ten sonra müsaitim">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-secondary" style="margin-top:8px;">Tercihi Kaydet</button>
+    </form>
+
+    {% if my_preferences %}
+      <ul class="rows" style="margin-top:12px;">
+        {% for pref in my_preferences %}
+          <li>
+            <div class="row-main">
+              <span><strong>{{ pref.target_date|date:"d.m.Y" }}</strong> · {{ pref.get_preference_type_display }}{% if pref.note %} <span class="muted">({{ pref.note }})</span>{% endif %}</span>
+              <form method="post" action="{% url 'employee_preference_delete' pref.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Sil</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
   <section class="section" aria-labelledby="my-logs">
     <h2 id="my-logs">Son kayıtlarım</h2>
     <ul class="rows">
@@ -80,4 +320,69 @@
   </section>
 
   <a class="btn btn-secondary btn-lg" href="{% url 'password_change' %}">Şifremi değiştir</a>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const btn = document.getElementById("emp-push-btn");
+    const statusEl = document.getElementById("emp-push-status");
+    const subscribeUrl = "{% url 'employee_push_subscribe_api' %}";
+    const vapidPublicKey = "{{ VAPID_PUBLIC_KEY|default:''|escapejs }}";
+    if (!btn) return;
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp("(^|;)\\s*" + name + "\\s*=\\s*([^;]+)"));
+      return match ? decodeURIComponent(match.pop()) : "";
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+      return outputArray;
+    }
+
+    async function subscribe() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        statusEl.textContent = "Bu tarayıcı bildirim desteklemiyor.";
+        return;
+      }
+      if (!vapidPublicKey) {
+        statusEl.textContent = "Sunucu bildirim anahtarı eksik.";
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        statusEl.textContent = "Bildirim izni reddedildi.";
+        return;
+      }
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+      }
+      const res = await fetch(subscribeUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        body: JSON.stringify(sub.toJSON()),
+      });
+      statusEl.textContent = res.ok ? "Bildirimler aktif." : "Abonelik kaydedilemedi.";
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try { await subscribe(); } finally { btn.disabled = false; }
+    });
+  })();
+</script>
 {% endblock %}

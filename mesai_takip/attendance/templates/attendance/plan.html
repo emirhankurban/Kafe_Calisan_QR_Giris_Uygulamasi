@@ -4,6 +4,242 @@
 {% block page_class %}page-wide{% endblock %}
 
 {% block content %}
+<style>
+  .panama-plan-page,
+  .panama-plan-page *,
+  .panama-plan-page *::before,
+  .panama-plan-page *::after {
+    box-sizing: border-box;
+  }
+
+  .panama-plan-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+    padding-bottom: 24px;
+  }
+
+  .panama-plan-page .page-head {
+    margin-bottom: 18px;
+  }
+
+  .panama-plan-page .notice {
+    margin-top: 14px;
+    margin-bottom: 18px;
+  }
+
+  .panama-plan-page .week-tabs {
+    margin-top: 14px;
+    margin-bottom: 16px;
+  }
+
+  .panama-plan-page > .btn-row {
+    margin-top: 14px;
+    margin-bottom: 20px;
+  }
+
+  .panama-plan-page .plan-days {
+    margin-top: 14px;
+    margin-bottom: 18px;
+  }
+
+  .panama-plan-page form[data-warn-unsaved] .btn-row {
+    margin-top: 16px;
+    margin-bottom: 24px;
+  }
+
+  .panama-plan-page .section,
+  .panama-plan-page .panama-summary-head,
+  .panama-plan-page .panama-month-picker,
+  .panama-plan-page .panama-summary-toolbar,
+  .panama-plan-page .panama-export-actions,
+  .panama-plan-page form {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .panama-pref-banner {
+    margin-top: 14px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    color: #1e3a8a;
+    font-size: 0.875rem;
+  }
+
+  .panama-pref-banner ul {
+    margin: 6px 0 0 18px;
+    padding: 0;
+  }
+
+  .panama-pref-banner li + li {
+    margin-top: 3px;
+  }
+
+  .panama-cell-pref {
+    margin-top: 4px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+
+  .panama-summary-card {
+    margin-top: 24px;
+    margin-bottom: 24px;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+  }
+
+  .panama-summary-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .panama-summary-head h2 {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .panama-month-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 240px;
+    width: 100%;
+  }
+
+  .panama-month-picker label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .panama-month-picker select {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.875rem;
+  }
+
+  .panama-summary-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    margin-bottom: 16px;
+  }
+
+  .panama-export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .panama-export-actions .btn {
+    flex: 1 1 220px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 42px;
+    height: auto;
+    padding: 8px 12px;
+    white-space: normal;
+    line-height: 1.25;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .panama-summary-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-top: 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .panama-summary-table {
+    width: 100%;
+    min-width: 480px;
+    border-collapse: collapse;
+    background: #ffffff;
+  }
+
+  .panama-summary-table th,
+  .panama-summary-table td {
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .panama-summary-table th.col-check,
+  .panama-summary-table td.col-check {
+    width: 40px;
+    text-align: center;
+  }
+
+  @media (max-width: 640px) {
+    .panama-summary-card {
+      margin-top: 20px;
+      margin-bottom: 20px;
+      padding: 14px;
+      border-radius: 12px;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .panama-month-picker {
+      width: auto;
+      flex: 0 1 auto;
+    }
+
+    .panama-month-picker select {
+      width: auto;
+      min-width: 240px;
+    }
+
+    .panama-export-actions {
+      width: auto;
+      align-items: center;
+    }
+
+    .panama-export-actions .btn {
+      flex: 0 1 auto;
+      width: auto;
+      white-space: nowrap;
+    }
+  }
+</style>
+
+<div class="panama-plan-page">
   <div class="page-head">
     <h1>Vardiya planı</h1>
     <p>Boş bırakılan gün “İzinli” sayılır; o gün QR ile giriş yapılamaz. Geçmiş günler kilitlidir.</p>
@@ -18,11 +254,26 @@
 
   <nav class="week-tabs" aria-label="Hafta seçimi">
     {% for blk in blocks %}
-      <a href="?hafta={{ blk.week_number }}"{% if blk.week_number == number %} aria-current="page"{% endif %}>
+      <a href="?hafta={{ blk.week_number }}{% if selected_month %}&ay={{ selected_month.key }}{% endif %}"{% if blk.week_number == number %} aria-current="page"{% endif %}>
         {{ blk.week_number }}. hafta <span class="num">&nbsp;{{ blk.days.0|date:"d.m" }}–{{ blk.days.6|date:"d.m" }}</span>
       </a>
     {% endfor %}
   </nav>
+
+  {% if week_preferences %}
+    <div class="panama-pref-banner" role="status">
+      <strong>Bu hafta için çalışan müsaitlik / izin tercihleri:</strong>
+      <ul>
+        {% for pref in week_preferences %}
+          <li>
+            <strong>{{ pref.user.get_full_name|default:pref.user.username }}</strong>
+            ({{ pref.target_date|date:"d.m l" }}):
+            {{ pref.get_preference_type_display }}{% if pref.note %} — <em>{{ pref.note }}</em>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
 
   <div class="btn-row">
     <button type="button" class="btn btn-secondary" data-open-dialog="shift-dialog">Vardiya ekle</button>
@@ -37,6 +288,7 @@
     <form method="post" action="{% url 'dashboard_save_plan' %}" class="section" data-warn-unsaved>
       {% csrf_token %}
       <input type="hidden" name="week_start_selected" value="{{ week.week_start|date:'Y-m-d' }}">
+      <input type="hidden" name="source_week_start" value="{{ week.week_start|date:'Y-m-d' }}">
 
       <div class="plan-days">
         {% for day in days %}
@@ -55,6 +307,11 @@
                     <option value="{{ s.id }}"{% if cell.selected == s.id %} selected{% endif %}>{{ s.name }} ({{ s.start_time|time:"H:i" }})</option>
                   {% endfor %}
                 </select>
+                {% if cell.preference %}
+                  <div class="panama-cell-pref">
+                    {{ cell.preference.get_preference_type_display }}{% if cell.preference.note %} · {{ cell.preference.note }}{% endif %}
+                  </div>
+                {% endif %}
               </div>
             {% endfor %}
           </section>
@@ -63,8 +320,97 @@
 
       <div class="btn-row">
         <button type="submit" name="action" value="save_week" class="btn" data-busy-text="Kaydediliyor…">{{ number }}. haftayı kaydet</button>
+        {% if number < blocks|length %}
+          <button type="submit"
+                  name="target_mode"
+                  value="next_week"
+                  formaction="{% url 'dashboard_copy_plan' %}"
+                  class="btn"
+                  data-busy-text="Kaydedilip kopyalanıyor…">
+            Sonraki haftaya kopyala
+          </button>
+        {% endif %}
+        <button type="submit"
+                name="target_mode"
+                value="all_weeks"
+                formaction="{% url 'dashboard_copy_plan' %}"
+                class="btn"
+                data-busy-text="Kaydedilip kopyalanıyor…">
+          4 haftaya kopyala
+        </button>
       </div>
     </form>
+
+    {% if summary_months %}
+      <section class="panama-summary-card" aria-labelledby="month-summary-title">
+        <div class="panama-summary-head">
+          <h2 id="month-summary-title">Aylık çalışan gün ve saat özeti</h2>
+          <form method="get" action="" class="panama-month-picker" id="month-select-form">
+            <input type="hidden" name="hafta" value="{{ number }}">
+            <label for="summary-month-select">Ay:</label>
+            <select id="summary-month-select" name="ay" onchange="this.form.submit()">
+              {% for m in summary_months %}
+                <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
+                  {{ m.label }}
+                </option>
+              {% endfor %}
+            </select>
+          </form>
+        </div>
+
+        <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
+          <input type="hidden" name="hafta" value="{{ number }}">
+          <input type="hidden" name="ay" value="{{ selected_month.key }}">
+
+          <div class="panama-summary-toolbar">
+            <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
+            <div class="panama-export-actions">
+              <button type="submit" class="btn btn-secondary">Planın özetini Excel'e aktar</button>
+              <button type="submit"
+                      formaction="{% url 'export_monthly_actual_summary_excel' %}"
+                      class="btn btn-secondary">
+                Giriş-Çıkış bazlı özeti Excel'e aktar
+              </button>
+            </div>
+          </div>
+
+          <div class="panama-summary-table-wrap">
+            <table class="panama-summary-table">
+              <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="col-check">
+                    <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
+                  </th>
+                  <th scope="col">Çalışan</th>
+                  <th scope="col">Vardiya günü</th>
+                  <th scope="col">İzin günü</th>
+                  <th scope="col">Toplam süre</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in monthly_summary %}
+                  <tr>
+                    <td class="col-check">
+                      <input type="checkbox"
+                             class="summary-emp-checkbox"
+                             name="emp"
+                             value="{{ row.id }}"
+                             checked
+                             aria-label="{{ row.employee }} seç">
+                    </td>
+                    <td>{{ row.employee }}</td>
+                    <td>{{ row.shift_days }} gün</td>
+                    <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
+                    <td>{{ row.total_hours }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </form>
+      </section>
+    {% endif %}
   {% endif %}
 
   <dialog id="shift-dialog" aria-labelledby="shift-title">
@@ -97,4 +443,40 @@
       </div>
     </form>
   </dialog>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const selectAll = document.getElementById("select-all-summary-emp");
+    const items = Array.from(document.querySelectorAll(".summary-emp-checkbox"));
+    const form = document.getElementById("monthly-summary-export-form");
+    if (!selectAll || !items.length) return;
+
+    selectAll.addEventListener("change", () => {
+      items.forEach((cb) => {
+        cb.checked = selectAll.checked;
+      });
+    });
+
+    items.forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const allChecked = items.every((el) => el.checked);
+        const someChecked = items.some((el) => el.checked);
+        selectAll.checked = allChecked;
+        selectAll.indeterminate = someChecked && !allChecked;
+      });
+    });
+
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        if (!items.some((el) => el.checked)) {
+          e.preventDefault();
+          alert("Excel'e aktarmak için en az bir çalışan seçin.");
+        }
+      });
+    }
+  })();
+</script>
 {% endblock %}

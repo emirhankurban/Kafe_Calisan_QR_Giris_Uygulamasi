@@ -128,7 +128,6 @@ if env_bool("DJANGO_BEHIND_PROXY", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS") or 0)
 
-
-VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
-VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
-VAPID_ADMIN_EMAIL = os.environ.get("VAPID_ADMIN_EMAIL", "mailto:admin@example.com")
+VAPID_PUBLIC_KEY = "BLGyVCPLHUmsd1zEXHIcwkIKZzTV8SS_PR9mVv3iaFVEVTU5TYxApr2lMmS0toQuMmZeatJ_Xbxroa6TFSYRSIg"
+VAPID_PRIVATE_KEY = "RdD-HGQkZulJ2abnJItGi7hxHMv5ERThB_l4AVhuVd8"
+VAPID_ADMIN_EMAIL = "mailto:admin@panamatakip.com"

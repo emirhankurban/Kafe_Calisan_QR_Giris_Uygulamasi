@@ -36,7 +36,30 @@
 <div id="scan-result" aria-live="polite"></div>
 {% endif %}
 
-<a class="btn btn-secondary btn-lg" href="{% url 'profile' %}">Ana sayfaya dön</a>
+{% if checklist and not checklist.record and checklist.items %}
+  <section class="card" style="margin-top:16px; padding:16px; border-radius:14px; background:#fff; border:1px solid #e2e8f0;">
+    <h2 style="margin-top:0; font-size:1.05rem;">{{ checklist.stage_label }} Kontrol Listesi</h2>
+    <form method="post" action="{% url 'employee_checklist_submit' %}">
+      {% csrf_token %}
+      <input type="hidden" name="log_id" value="{{ checklist.log.id }}">
+      <input type="hidden" name="stage" value="{{ checklist.stage }}">
+      <input type="hidden" name="next" value="{% url 'profile' %}">
+      {% for item in checklist.items %}
+        <label style="display:flex; align-items:flex-start; gap:10px; padding:8px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; background:#f8fafc;">
+          <input type="checkbox" name="items" value="{{ item.id }}" style="width:20px; height:20px; accent-color:#004c2b;">
+          <span><strong>{{ item.title }}</strong>{% if item.is_required %} <span class="small muted">· zorunlu</span>{% endif %}</span>
+        </label>
+      {% endfor %}
+      <div class="field" style="margin-top:8px;">
+        <label for="scan-chk-note">Not (İsteğe bağlı)</label>
+        <input type="text" id="scan-chk-note" name="note" placeholder="Kısa teslim notu">
+      </div>
+      <button type="submit" class="btn" style="margin-top:8px;">Listeyi Onayla ve Kaydet</button>
+    </form>
+  </section>
+{% endif %}
+
+<a class="btn btn-secondary btn-lg" href="{% url 'profile' %}" style="margin-top:12px;">Ana sayfaya dön</a>
 {% endblock %}
 
 {% block scripts %}
@@ -120,6 +143,9 @@
           if (scanner) await scanner.stop().catch(() => {});
           cameraEl.hidden = true;
           startBtn.hidden = true;
+          setTimeout(() => {
+            window.location.reload();
+          }, 900);
           return;
         }
         showResult((data && data.error) || "Sunucuya ulaşılamadı. Tekrar deneyin.", "error");

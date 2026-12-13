@@ -91,10 +91,10 @@ class ManualCheckInForm(forms.Form):
         empty_label="Vardiya seçin",
         error_messages={"required": "Vardiya seçin.", "invalid_choice": "Geçerli bir vardiya seçin."},
     )
-    at = forms.DateTimeField(
-        label="Giriş saati",
-        input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+    time = forms.TimeField(
+        label="Gerçek giriş saati",
+        input_formats=["%H:%M", "%H:%M:%S"],
+        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
         error_messages={"required": "Geçerli bir saat girin.", "invalid": "Geçerli bir saat girin."},
     )
 
@@ -102,15 +102,14 @@ class ManualCheckInForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["employee"].queryset = active_employees()
 
-    def clean_at(self):
-        at = self.cleaned_data["at"]
-        if timezone.is_naive(at):
-            at = timezone.make_aware(at, timezone.get_current_timezone())
-        today = timezone.localdate()
-        if timezone.localtime(at).date() != today:
-            raise forms.ValidationError("Giriş saati bugün içinde olmalı.")
-        return at
-
+    def clean(self):
+        cleaned = super().clean()
+        chosen_time = cleaned.get("time")
+        if chosen_time:
+            tz = timezone.get_current_timezone()
+            today = timezone.localdate()
+            cleaned["at"] = timezone.make_aware(datetime.combine(today, chosen_time), tz)
+        return cleaned
 
 class ManualCheckOutForm(forms.Form):
     log_id = forms.ModelChoiceField(

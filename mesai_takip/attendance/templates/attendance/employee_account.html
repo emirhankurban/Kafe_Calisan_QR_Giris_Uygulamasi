@@ -81,7 +81,7 @@
 <section class="emp-card" aria-labelledby="account-security-head">
   <h2 id="account-security-head">Şifre ve Bildirim Ayarları</h2>
   <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
-    <button type="button" id="emp-push-btn" class="btn btn-secondary">Vardiya &amp; Çıkış Hatırlatıcılarını Aç</button>
+    <button type="button" id="emp-push-btn" class="btn btn-secondary">Bildirimleri Aç</button>
     <span id="emp-push-status" class="small muted" aria-live="polite"></span>
   </div>
   <a class="btn btn-secondary btn-lg" href="{% url 'password_change' %}">Şifremi değiştir</a>
@@ -115,14 +115,14 @@
 
     function setActiveUI() {
       isSubscribed = true;
-      btn.textContent = "Hatırlatıcılar Açık (Kapatmak için basın)";
+      btn.textContent = "Bildirimler Açık (Kapatmak için basın)";
       statusEl.textContent = "Bildirimler aktif.";
       statusEl.classList.add("is-active");
     }
 
     function setInactiveUI(msg = "") {
       isSubscribed = false;
-      btn.textContent = "Vardiya & Çıkış Hatırlatıcılarını Aç";
+      btn.textContent = "Bildirimleri Aç";
       statusEl.textContent = msg;
       statusEl.classList.remove("is-active");
     }

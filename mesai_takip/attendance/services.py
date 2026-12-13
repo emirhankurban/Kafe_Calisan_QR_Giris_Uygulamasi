@@ -558,7 +558,10 @@ def ensure_default_checklist_items():
 def employee_checklist_context(user, now=None):
     ensure_default_checklist_items()
     now = now or timezone.now()
-    today = timezone.localtime(now).date()
+    tz = timezone.get_current_timezone()
+    local_now = timezone.localtime(now, tz)
+    today = local_now.date()
+
     today_log = (
         AttendanceLog.objects.filter(user=user, work_date=today)
         .select_related("shift")
@@ -569,12 +572,21 @@ def employee_checklist_context(user, now=None):
     if today_log is None:
         return None
 
-    stage = (
-        ChecklistTemplateItem.STAGE_CLOSING
-        if today_log.check_out_at is not None
-        else ChecklistTemplateItem.STAGE_OPENING
-    )
-    stage_label = "Kapanış / Çıkış" if stage == ChecklistTemplateItem.STAGE_CLOSING else "Açılış / Giriş"
+    # Çalışan zaten çıkış yaptıysa kontrol listesi gösterme
+    if today_log.check_out_at is not None:
+        return None
+
+    end_dt = shift_end_datetime(today_log)
+    closing_start = (end_dt - timedelta(hours=1)) if end_dt is not None else None
+
+    if closing_start is not None and local_now >= closing_start:
+        stage = ChecklistTemplateItem.STAGE_CLOSING
+        stage_label = "Kapanış / Çıkış"
+    else:
+        stage = ChecklistTemplateItem.STAGE_OPENING
+        stage_label = "Açılış / Giriş"
+
+    record = ShiftChecklistRecord.objects.filter(attendance_log=today_log, stage=stage).first()
 
     items_qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=stage)
     if today_log.shift_id:
@@ -583,8 +595,6 @@ def employee_checklist_context(user, now=None):
         items_qs = items_qs.filter(shift__isnull=True)
 
     items = list(items_qs.order_by("sort_order", "id"))
-    record = ShiftChecklistRecord.objects.filter(attendance_log=today_log, stage=stage).first()
-
     if not items and record is None:
         return None
 
@@ -595,7 +605,6 @@ def employee_checklist_context(user, now=None):
         "items": items,
         "record": record,
     }
-
 
 def submit_shift_checklist(*, user, log, stage, selected_ids, note=""):
     if stage not in (ChecklistTemplateItem.STAGE_OPENING, ChecklistTemplateItem.STAGE_CLOSING):

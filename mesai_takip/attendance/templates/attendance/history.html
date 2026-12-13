@@ -9,9 +9,77 @@
     <p>Çıkışı olmayan kayıtlar süre toplamına girmez</p>
   </div>
 
+      <section class="panama-summary-card" aria-labelledby="month-summary-title">
+      <div class="panama-summary-head">
+        <h2 id="month-summary-title">Aylık Çalışan Gün ve Saat Özeti</h2>
+        <form method="get" action="" class="panama-month-picker" id="month-select-form">
+          <label for="summary-month-select">Ay:</label>
+          <select id="summary-month-select" name="ay" onchange="this.form.submit()">
+            {% for m in summary_months %}
+              <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
+                {{ m.label }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+
+      <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
+        <input type="hidden" name="ay" value="{{ selected_month.key }}">
+
+        <div class="panama-summary-toolbar">
+          <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
+          <div class="panama-export-actions">
+            <button type="submit" class="btn btn-secondary">Vardiya planı bazlı özeti Excel'e aktar</button>
+            <button type="submit"
+                    formaction="{% url 'export_monthly_actual_summary_excel' %}"
+                    class="btn btn-secondary">
+              Giriş-Çıkış bazlı özeti Excel'e aktar
+            </button>
+          </div>
+        </div>
+
+        <div class="panama-summary-table-wrap">
+          <table class="panama-summary-table">
+            <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="col-check">
+                  <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
+                </th>
+                <th scope="col">Çalışan</th>
+                <th scope="col">Vardiya günü</th>
+                <th scope="col">İzin günü</th>
+                <th scope="col">Toplam süre</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in monthly_summary %}
+                <tr>
+                  <td class="col-check">
+                    <input type="checkbox"
+                           class="summary-emp-checkbox"
+                           name="emp"
+                           value="{{ row.id }}"
+                           checked
+                           aria-label="{{ row.employee }} seç">
+                  </td>
+                  <td>{{ row.employee }}</td>
+                  <td>{{ row.shift_days }} gün</td>
+                  <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
+                  <td>{{ row.total_hours }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </form>
+    </section>
+
   <form method="get" class="card form" novalidate>
     {% for error in form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
     <div class="form-grid">
+      <h2>İstenilen Tarihler için Özet</h2>
       <div class="field">
         <label for="id_start">Başlangıç</label>
         <input type="date" id="id_start" name="start" value="{{ form.start.value|default_if_none:'' }}" required>
@@ -202,108 +270,7 @@
       }
     </style>
 
-    <section class="panama-summary-card" aria-labelledby="month-summary-title">
-      <div class="panama-summary-head">
-        <h2 id="month-summary-title">Aylık çalışan gün ve saat özeti</h2>
-        <form method="get" action="" class="panama-month-picker" id="month-select-form">
-          <label for="summary-month-select">Ay:</label>
-          <select id="summary-month-select" name="ay" onchange="this.form.submit()">
-            {% for m in summary_months %}
-              <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
-                {{ m.label }}
-              </option>
-            {% endfor %}
-          </select>
-        </form>
-      </div>
-
-      <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
-        <input type="hidden" name="ay" value="{{ selected_month.key }}">
-
-        <div class="panama-summary-toolbar">
-          <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
-          <div class="panama-export-actions">
-            <button type="submit" class="btn btn-secondary">Vardiya planı bazlı özeti Excel'e aktar</button>
-            <button type="submit"
-                    formaction="{% url 'export_monthly_actual_summary_excel' %}"
-                    class="btn btn-secondary">
-              Giriş-Çıkış bazlı özeti Excel'e aktar
-            </button>
-          </div>
-        </div>
-
-        <div class="panama-summary-table-wrap">
-          <table class="panama-summary-table">
-            <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
-            <thead>
-              <tr>
-                <th scope="col" class="col-check">
-                  <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
-                </th>
-                <th scope="col">Çalışan</th>
-                <th scope="col">Vardiya günü</th>
-                <th scope="col">İzin günü</th>
-                <th scope="col">Toplam süre</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in monthly_summary %}
-                <tr>
-                  <td class="col-check">
-                    <input type="checkbox"
-                           class="summary-emp-checkbox"
-                           name="emp"
-                           value="{{ row.id }}"
-                           checked
-                           aria-label="{{ row.employee }} seç">
-                  </td>
-                  <td>{{ row.employee }}</td>
-                  <td>{{ row.shift_days }} gün</td>
-                  <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
-                  <td>{{ row.total_hours }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </form>
-    </section>
-
-    <script>
-      (() => {
-        const selectAll = document.getElementById("select-all-summary-emp");
-        const items = Array.from(document.querySelectorAll(".summary-emp-checkbox"));
-        const form = document.getElementById("monthly-summary-export-form");
-        if (!selectAll || !items.length) return;
-
-        selectAll.addEventListener("change", () => {
-          items.forEach((cb) => {
-            cb.checked = selectAll.checked;
-          });
-        });
-
-        items.forEach((cb) => {
-          cb.addEventListener("change", () => {
-            const allChecked = items.every((el) => el.checked);
-            const someChecked = items.some((el) => el.checked);
-            selectAll.checked = allChecked;
-            selectAll.indeterminate = someChecked && !allChecked;
-          });
-        });
-
-        if (form) {
-          form.addEventListener("submit", (e) => {
-            if (!items.some((el) => el.checked)) {
-              e.preventDefault();
-              alert("Excel'e aktarmak için en az bir çalışan seçin.");
-            }
-          });
-        }
-      })();
-    </script>
-  {% endif %}
-
-  <section class="section" aria-labelledby="totals-title">
+      <section class="section" aria-labelledby="totals-title">
     <h2 id="totals-title">Toplamlar</h2>
     {% if totals %}
       <div class="table-wrap">
@@ -339,4 +306,39 @@
       {% endfor %}
     </ul>
   </section>
+
+    <script>
+      (() => {
+        const selectAll = document.getElementById("select-all-summary-emp");
+        const items = Array.from(document.querySelectorAll(".summary-emp-checkbox"));
+        const form = document.getElementById("monthly-summary-export-form");
+        if (!selectAll || !items.length) return;
+
+        selectAll.addEventListener("change", () => {
+          items.forEach((cb) => {
+            cb.checked = selectAll.checked;
+          });
+        });
+
+        items.forEach((cb) => {
+          cb.addEventListener("change", () => {
+            const allChecked = items.every((el) => el.checked);
+            const someChecked = items.some((el) => el.checked);
+            selectAll.checked = allChecked;
+            selectAll.indeterminate = someChecked && !allChecked;
+          });
+        });
+
+        if (form) {
+          form.addEventListener("submit", (e) => {
+            if (!items.some((el) => el.checked)) {
+              e.preventDefault();
+              alert("Excel'e aktarmak için en az bir çalışan seçin.");
+            }
+          });
+        }
+      })();
+    </script>
+  {% endif %}
+
 {% endblock %}

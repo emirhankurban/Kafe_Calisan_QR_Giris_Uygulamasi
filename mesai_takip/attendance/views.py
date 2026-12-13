@@ -2243,8 +2243,13 @@ def latest_notifications_api(request):
     )
 
 @staff_required
+@staff_required
 def checklist_manage(request):
     shifts = list(Shift.objects.order_by("start_time", "name"))
+    shift_ids = {str(sh.id) for sh in shifts}
+    raw_filter = (request.GET.get("vardiya") or "").strip()
+    selected_shift_filter = raw_filter if (raw_filter == "genel" or raw_filter in shift_ids) else ""
+
     editing_item = None
     edit_id = request.GET.get("duzenle")
     if edit_id:
@@ -2296,9 +2301,14 @@ def checklist_manage(request):
 
     edit_form = ChecklistTemplateItemForm(instance=editing_item) if editing_item else None
     create_form = ChecklistTemplateItemForm()
-    checklist_items = list(
-        ChecklistTemplateItem.objects.select_related("shift").order_by("stage", "sort_order", "id")
-    )
+
+    items_qs = ChecklistTemplateItem.objects.select_related("shift")
+    if selected_shift_filter == "genel":
+        items_qs = items_qs.filter(shift__isnull=True)
+    elif selected_shift_filter:
+        items_qs = items_qs.filter(Q(shift_id=int(selected_shift_filter)) | Q(shift__isnull=True))
+
+    checklist_items = list(items_qs.order_by("stage", "sort_order", "id"))
 
     return render(
         request,
@@ -2309,5 +2319,6 @@ def checklist_manage(request):
             "editing_item": editing_item,
             "edit_form": edit_form,
             "create_form": create_form,
+            "selected_shift_filter": selected_shift_filter,
         },
     )

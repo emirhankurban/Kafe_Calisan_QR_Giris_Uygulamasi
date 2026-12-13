@@ -42,7 +42,7 @@
           </div>
         </div>
 
-        <label style="display:inline-flex; align-items:center; gap:8px; margin-top:8px;">
+        <label style="display:inline-flex; align-items:center; gap:8px;">
           <input type="checkbox" name="is_required"{% if editing_item.is_required %} checked{% endif %}>
           <span>Zorunlu madde</span>
         </label>
@@ -83,7 +83,7 @@
           </div>
         </div>
 
-        <label style="display:inline-flex; align-items:center; gap:8px; margin-top:8px;">
+        <label style="display:inline-flex; align-items:center; gap:8px;">
           <input type="checkbox" name="is_required" checked>
           <span>Zorunlu madde</span>
         </label>
@@ -97,6 +97,27 @@
 
   <section class="section" aria-labelledby="checklist-list-title">
     <h2 id="checklist-list-title">Kayıtlı kontrol listesi maddeleri</h2>
+
+    <form method="get" class="card form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="id_filter_shift">Vardiyaya göre filtrele</label>
+          <select id="id_filter_shift" name="vardiya" onchange="this.form.submit()">
+            <option value="">Tüm kayıtlar</option>
+            <option value="genel"{% if selected_shift_filter == "genel" %} selected{% endif %}>Yalnızca tüm vardiyalar (genel)</option>
+            {% for sh in shifts %}
+              <option value="{{ sh.id }}"{% if selected_shift_filter == sh.id|stringformat:"s" %} selected{% endif %}>{{ sh.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if selected_shift_filter %}
+          <div class="btn-row">
+            <a href="{% url 'checklist_manage' %}" class="btn btn-secondary">Sıfırla</a>
+          </div>
+        {% endif %}
+      </div>
+    </form>
+
     <ul class="rows">
       {% for item in checklist_items %}
         <li>
@@ -111,17 +132,17 @@
             </div>
           </div>
           <div class="row-actions">
-            <a href="{% url 'checklist_manage' %}?duzenle={{ item.id }}" class="btn btn-secondary">Düzenle</a>
+            <a href="{% url 'checklist_manage' %}?duzenle={{ item.id }}{% if selected_shift_filter %}&vardiya={{ selected_shift_filter }}{% endif %}" class="btn btn-secondary">Düzenle</a>
             <form method="post" style="display:inline;" onsubmit="return confirm('Bu maddeyi silmek istediğinize emin misiniz?');">
               {% csrf_token %}
               <input type="hidden" name="action" value="delete_item">
               <input type="hidden" name="item_id" value="{{ item.id }}">
-              <button type="submit" class="btn btn-secondary">Sil</button>
+              <button type="submit" class="btn btn-danger">Sil</button>
             </form>
           </div>
         </li>
       {% empty %}
-        <li class="empty">Henüz kontrol listesi maddesi tanımlanmamış</li>
+        <li class="empty">Seçilen filtreye uygun kontrol listesi maddesi bulunamadı</li>
       {% endfor %}
     </ul>
   </section>

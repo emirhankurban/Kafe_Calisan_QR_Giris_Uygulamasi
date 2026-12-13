@@ -148,7 +148,7 @@
         <input type="hidden" name="stage" value="{{ checklist.stage }}">
         {% for item in checklist.items %}
           <label class="emp-checklist-item">
-            <input type="checkbox" name="items" value="{{ item.id }}">
+            <input type="checkbox" name="items" value="{{ item.id }}"{% if item.is_required %} required{% endif %}>
             <span>
               <strong>{{ item.title }}</strong>
               {% if item.is_required %}<span class="small muted"> · zorunlu</span>{% endif %}

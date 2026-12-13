@@ -1,0 +1,87 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Haftalık Plan — Panama Takip{% endblock %}
+
+{% block content %}
+<style>
+  tr.is-me-row th,
+  tr.is-me-row td {
+    background-color: #ecfdf5 !important;
+    color: #064e3b !important;
+    font-weight: 600;
+  }
+
+  tr.is-me-row th {
+    border-left: 4px solid #004c2b;
+    color: #004c2b !important;
+    font-weight: 800;
+  }
+
+  tr.is-me-row td.muted {
+    color: #047857 !important;
+    opacity: 0.75;
+  }
+
+  main.page > section.section,
+main.page > .emp-card,
+main.page > .emp-scan-hero,
+main.page > .emp-ann-banner {
+  border-radius: 16px !important;
+  overflow: hidden !important;
+}
+
+main.page > section.section > .table-wrap,
+main.page > section.section > ul.rows {
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}
+</style>
+
+<section class="section" aria-labelledby="my-week">
+  <div class="section-head">
+    <h2 id="my-week">Bu haftam</h2>
+    <p class="small muted">{{ monday|date:"d.m" }} haftası</p>
+  </div>
+  <ul class="rows">
+    {% for r in rows %}
+      <li class="{% if r.is_today %}today{% endif %}"{% if r.is_today %} aria-current="date"{% endif %}>
+        <div class="row-main">
+          <span><strong>{{ r.day_label }}</strong> <span class="muted num">{{ r.date|date:"d.m" }}</span>{% if r.is_today %} · bugün{% endif %}</span>
+          <span>{% if r.shift %}{{ r.shift.name }} <span class="muted num">{{ r.shift.start_time|time:"H:i" }}–{{ r.shift.end_time|time:"H:i" }}</span>{% else %}<span class="muted">İzinli</span>{% endif %}</span>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="section" aria-labelledby="team-week">
+  <h2 id="team-week">Ekibin Bu Haftaki Planı</h2>
+  {% if team_plan %}
+    {% with current_name=request.user.get_full_name|default:request.user.username %}
+    <div class="table-wrap">
+      <table>
+        <caption class="visually-hidden">Ekibin bu haftaki vardiyaları</caption>
+        <thead><tr><th scope="col">Çalışan</th>{% for label in day_labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for member in team_plan %}
+            {% if member.user_id == request.user.id or member.id == request.user.id or member.username == request.user.username or member.name == current_name %}
+              <tr class="is-me-row">
+                <th scope="row">{{ member.name }}</th>
+                {% for shift_name in member.days %}<td{% if shift_name == "İzinli" %} class="muted"{% endif %}>{{ shift_name }}</td>{% endfor %}
+              </tr>
+            {% else %}
+              <tr>
+                <th scope="row">{{ member.name }}</th>
+                {% for shift_name in member.days %}<td{% if shift_name == "İzinli" %} class="muted"{% endif %}>{{ shift_name }}</td>{% endfor %}
+              </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endwith %}
+  {% else %}
+    <p class="muted">Bu hafta için plan yok</p>
+  {% endif %}
+</section>
+{% endblock %}

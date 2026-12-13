@@ -34,9 +34,23 @@
     margin-bottom: 16px;
   }
 
-  .panama-plan-page > .btn-row {
+  .panama-plan-page .panama-top-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
     margin-top: 14px;
     margin-bottom: 20px;
+    width: 100%;
+  }
+
+  .panama-plan-page .panama-top-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    width: 100%;
+    min-height: 42px;
   }
 
   .panama-plan-page .plan-days {
@@ -216,6 +230,20 @@
   }
 
   @media (min-width: 768px) {
+    .panama-plan-page .panama-top-actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .panama-plan-page .panama-top-actions .btn {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
     .panama-month-picker {
       width: auto;
       flex: 0 1 auto;
@@ -275,9 +303,10 @@
     </div>
   {% endif %}
 
-  <div class="btn-row">
+  <div class="panama-top-actions">
     <button type="button" class="btn btn-secondary" data-open-dialog="shift-dialog">Vardiya ekle</button>
     <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}">4 haftayı Excel'e aktar</a>
+    <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}?hafta={{ number }}">Seçili haftayı Excel'e aktar</a>
   </div>
 
   {% if not shifts %}
@@ -340,77 +369,6 @@
         </button>
       </div>
     </form>
-
-    {% if summary_months %}
-      <section class="panama-summary-card" aria-labelledby="month-summary-title">
-        <div class="panama-summary-head">
-          <h2 id="month-summary-title">Aylık çalışan gün ve saat özeti</h2>
-          <form method="get" action="" class="panama-month-picker" id="month-select-form">
-            <input type="hidden" name="hafta" value="{{ number }}">
-            <label for="summary-month-select">Ay:</label>
-            <select id="summary-month-select" name="ay" onchange="this.form.submit()">
-              {% for m in summary_months %}
-                <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
-                  {{ m.label }}
-                </option>
-              {% endfor %}
-            </select>
-          </form>
-        </div>
-
-        <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
-          <input type="hidden" name="hafta" value="{{ number }}">
-          <input type="hidden" name="ay" value="{{ selected_month.key }}">
-
-          <div class="panama-summary-toolbar">
-            <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
-            <div class="panama-export-actions">
-              <button type="submit" class="btn btn-secondary">Planın özetini Excel'e aktar</button>
-              <button type="submit"
-                      formaction="{% url 'export_monthly_actual_summary_excel' %}"
-                      class="btn btn-secondary">
-                Giriş-Çıkış bazlı özeti Excel'e aktar
-              </button>
-            </div>
-          </div>
-
-          <div class="panama-summary-table-wrap">
-            <table class="panama-summary-table">
-              <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
-              <thead>
-                <tr>
-                  <th scope="col" class="col-check">
-                    <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
-                  </th>
-                  <th scope="col">Çalışan</th>
-                  <th scope="col">Vardiya günü</th>
-                  <th scope="col">İzin günü</th>
-                  <th scope="col">Toplam süre</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for row in monthly_summary %}
-                  <tr>
-                    <td class="col-check">
-                      <input type="checkbox"
-                             class="summary-emp-checkbox"
-                             name="emp"
-                             value="{{ row.id }}"
-                             checked
-                             aria-label="{{ row.employee }} seç">
-                    </td>
-                    <td>{{ row.employee }}</td>
-                    <td>{{ row.shift_days }} gün</td>
-                    <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
-                    <td>{{ row.total_hours }}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </form>
-      </section>
-    {% endif %}
   {% endif %}
 
   <dialog id="shift-dialog" aria-labelledby="shift-title">

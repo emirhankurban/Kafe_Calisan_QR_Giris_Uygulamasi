@@ -49,4 +49,10 @@ urlpatterns = [
     path("yonetim/plan/kopyala/", views.dashboard_copy_plan, name="dashboard_copy_plan"),
     path("yonetim/hakedis/", views.payroll_view, name="payroll"),
     path("yonetim/hakedis/excel/", views.export_payroll_excel, name="export_payroll_excel"),
+    path("profile/", views.profile_view, name="profile"),
+    path("profile/plan/", views.employee_plan_view, name="employee_plan"),
+    path("profile/swap/", views.employee_swap_view, name="employee_swap"),
+    path("profile/preferences/", views.employee_preferences_view, name="employee_preferences"),
+    path("profile/account/", views.employee_account_view, name="employee_account"),
+    path("yonetim/checklist/", views.checklist_manage, name="checklist_manage"),
 ]

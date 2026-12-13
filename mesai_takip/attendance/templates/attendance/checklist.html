@@ -1,0 +1,128 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Checklist — Panama Takip{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Checklist</h1>
+    <p>Vardiya giriş ve çıkış kontrol listesi maddelerini ekleyin, düzenleyin veya silin</p>
+  </div>
+
+  {% if editing_item and edit_form %}
+    <section class="section" aria-labelledby="edit-checklist-title">
+      <h2 id="edit-checklist-title">Maddeyi düzenle</h2>
+      <form method="post" class="card form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_item">
+        <input type="hidden" name="item_id" value="{{ editing_item.id }}">
+        {% for error in edit_form.non_field_errors %}
+          <p class="notice notice-error" role="alert">{{ error }}</p>
+        {% endfor %}
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="id_edit_shift">Vardiya</label>
+            <select id="id_edit_shift" name="shift">
+              <option value="">Tüm vardiyalar</option>
+              {% for sh in shifts %}
+                <option value="{{ sh.id }}"{% if editing_item.shift_id == sh.id %} selected{% endif %}>{{ sh.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="id_edit_stage">Aşama</label>
+            <select id="id_edit_stage" name="stage">
+              <option value="opening"{% if editing_item.stage == "opening" %} selected{% endif %}>Vardiya girişi</option>
+              <option value="closing"{% if editing_item.stage == "closing" %} selected{% endif %}>Vardiya çıkışı</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="id_edit_title">Madde başlığı</label>
+            <input type="text" id="id_edit_title" name="title" value="{{ editing_item.title }}" required>
+          </div>
+        </div>
+
+        <label style="display:inline-flex; align-items:center; gap:8px; margin-top:8px;">
+          <input type="checkbox" name="is_required"{% if editing_item.is_required %} checked{% endif %}>
+          <span>Zorunlu madde</span>
+        </label>
+
+        <div class="btn-row">
+          <button type="submit" class="btn">Değişiklikleri kaydet</button>
+          <a href="{% url 'checklist_manage' %}" class="btn btn-secondary">İptal</a>
+        </div>
+      </form>
+    </section>
+  {% else %}
+    <section class="section" aria-labelledby="add-checklist-title">
+      <h2 id="add-checklist-title">Yeni madde ekle</h2>
+      <form method="post" class="card form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_item">
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="id_chk_shift">Vardiya</label>
+            <select id="id_chk_shift" name="shift">
+              <option value="">Tüm vardiyalar</option>
+              {% for sh in shifts %}
+                <option value="{{ sh.id }}">{{ sh.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="id_chk_stage">Aşama</label>
+            <select id="id_chk_stage" name="stage">
+              <option value="opening">Vardiya girişi</option>
+              <option value="closing">Vardiya çıkışı</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="id_chk_title">Madde başlığı</label>
+            <input type="text" id="id_chk_title" name="title" placeholder="Örn. Kahve makinesi temizliği" required>
+          </div>
+        </div>
+
+        <label style="display:inline-flex; align-items:center; gap:8px; margin-top:8px;">
+          <input type="checkbox" name="is_required" checked>
+          <span>Zorunlu madde</span>
+        </label>
+
+        <div class="btn-row">
+          <button type="submit" class="btn">Madde ekle</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="section" aria-labelledby="checklist-list-title">
+    <h2 id="checklist-list-title">Kayıtlı kontrol listesi maddeleri</h2>
+    <ul class="rows">
+      {% for item in checklist_items %}
+        <li>
+          <div class="row-main">
+            <div>
+              <strong>{{ item.title }}</strong>
+              <p class="row-meta">
+                {{ item.shift.name|default:"Tüm vardiyalar" }}
+                · {% if item.stage == "opening" %}Vardiya girişi{% elif item.stage == "closing" %}Vardiya çıkışı{% else %}{{ item.get_stage_display }}{% endif %}
+                {% if item.is_required %}· Zorunlu{% else %}· İsteğe bağlı{% endif %}
+              </p>
+            </div>
+          </div>
+          <div class="row-actions">
+            <a href="{% url 'checklist_manage' %}?duzenle={{ item.id }}" class="btn btn-secondary">Düzenle</a>
+            <form method="post" style="display:inline;" onsubmit="return confirm('Bu maddeyi silmek istediğinize emin misiniz?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_item">
+              <input type="hidden" name="item_id" value="{{ item.id }}">
+              <button type="submit" class="btn btn-secondary">Sil</button>
+            </form>
+          </div>
+        </li>
+      {% empty %}
+        <li class="empty">Henüz kontrol listesi maddesi tanımlanmamış</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

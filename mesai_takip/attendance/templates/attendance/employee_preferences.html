@@ -1,0 +1,60 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}İzin ve Vardiya Tercihi — Panama Takip{% endblock %}
+
+{% block content %}
+
+<style>
+  .emp-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .emp-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+  }
+</style>
+
+<section class="emp-card" aria-labelledby="pref-head">
+  <h2 id="pref-head">Müsaitlik &amp; İzin Tercihi Bildir</h2>
+  <p class="small muted" style="margin-top:0;">Yeni hafta planı yapılırken yöneticinize hangi gün izin veya hangi vardiyayı istediğinizi önceden bildirin.</p>
+  <form method="post" action="{% url 'employee_preference_save' %}" class="form">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="id_pref_date">Tarih</label>
+        {{ pref_form.target_date }}
+      </div>
+      <div class="field">
+        <label for="id_preference_type">Tercih Türü</label>
+        {{ pref_form.preference_type }}
+      </div>
+      <div class="field">
+        <label for="id_pref_note">Kısa Not</label>
+        <input type="text" id="id_pref_note" name="note" placeholder="Örn. 14:00'ten sonra müsaitim">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-secondary" style="margin-top:8px;">Tercihi Kaydet</button>
+  </form>
+
+  {% if my_preferences %}
+    <ul class="rows" style="margin-top:12px;">
+      {% for pref in my_preferences %}
+        <li>
+          <div class="row-main">
+            <span><strong>{{ pref.target_date|date:"d.m.Y" }}</strong> · {{ pref.get_preference_type_display }}{% if pref.note %} <span class="muted">({{ pref.note }})</span>{% endif %}</span>
+            <form method="post" action="{% url 'employee_preference_delete' pref.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Sil</button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% endblock %}

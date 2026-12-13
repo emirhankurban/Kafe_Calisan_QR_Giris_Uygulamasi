@@ -173,10 +173,31 @@
   }
 
   .panama-btn-ghost.is-active {
-    background: #eff6ff;
-    color: var(--accent-primary);
-    border-color: #93c5fd;
-    box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.12);
+    background: #ecfdf5;
+    color: #004c2b;
+    border-color: #6ee7b7;
+    box-shadow: inset 0 0 0 1px rgba(0, 76, 43, 0.14);
+  }
+
+  .panama-push-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .panama-board-trigger {
+    width: 100%;
+    min-height: 44px;
+    background: #fefdf2;
+    color: #78350f;
+    border-color: #fde68a;
+    box-shadow: var(--shadow-card);
+  }
+
+  .panama-board-trigger:hover {
+    background: #fef9c3;
+    border-color: #fcd34d;
+    color: #78350f;
   }
 
   .panama-status-strip {
@@ -188,6 +209,12 @@
     color: #1e3a8a;
     font-size: 0.85rem;
     font-weight: 600;
+  }
+
+  .panama-status-strip.is-active {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #004c2b;
   }
 
   .panama-status-strip:empty {
@@ -613,11 +640,11 @@
     }
   }
 
-  dialog#manual-dialog:not([open]) {
+  dialog.panama-modal:not([open]) {
     display: none;
   }
 
-  dialog#manual-dialog[open] {
+  dialog.panama-modal[open] {
     display: block;
     position: fixed;
     inset: 0;
@@ -625,7 +652,7 @@
     border: 1px solid #cbd5e1;
     border-radius: 16px;
     padding: 0;
-    max-width: 440px;
+    max-width: 480px;
     width: calc(100% - 24px);
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
@@ -635,12 +662,12 @@
     z-index: 9999;
   }
 
-  dialog#manual-dialog::backdrop {
+  dialog.panama-modal::backdrop {
     background: rgba(15, 23, 42, 0.55);
     backdrop-filter: blur(3px);
   }
 
-  dialog#manual-dialog .dialog-body {
+  dialog.panama-modal .dialog-body {
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -649,33 +676,35 @@
     color: #0f172a;
   }
 
-  dialog#manual-dialog h2 {
+  dialog.panama-modal h2 {
     margin: 0;
     font-size: 1.2rem;
     font-weight: 700;
     color: #0f172a;
   }
 
-  dialog#manual-dialog p.muted {
+  dialog.panama-modal p.muted {
     margin: 0;
     font-size: 0.875rem;
     color: #64748b;
   }
 
-  dialog#manual-dialog .field {
+  dialog.panama-modal .field {
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
 
-  dialog#manual-dialog label {
+  dialog.panama-modal label {
     font-size: 0.875rem;
     font-weight: 600;
     color: #1e293b;
   }
 
-  dialog#manual-dialog select,
-  dialog#manual-dialog input[type="time"] {
+  dialog.panama-modal select,
+  dialog.panama-modal input[type="time"],
+  dialog.panama-modal input[type="text"],
+  dialog.panama-modal textarea {
     width: 100%;
     min-height: 40px;
     padding: 8px 10px;
@@ -684,16 +713,20 @@
     background: #ffffff;
     color: #0f172a;
     font-size: 0.92rem;
+    font-family: inherit;
+    box-sizing: border-box;
   }
 
-  dialog#manual-dialog select:focus,
-  dialog#manual-dialog input[type="time"]:focus {
+  dialog.panama-modal select:focus,
+  dialog.panama-modal input[type="time"]:focus,
+  dialog.panama-modal input[type="text"]:focus,
+  dialog.panama-modal textarea:focus {
     outline: none;
     border-color: #004c2b;
     box-shadow: 0 0 0 3px rgba(0, 76, 43, 0.15);
   }
 
-  dialog#manual-dialog .btn-row {
+  dialog.panama-modal .btn-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -702,7 +735,7 @@
     margin-top: 4px;
   }
 
-  dialog#manual-dialog .btn {
+  dialog.panama-modal .btn {
     min-height: 40px;
     padding: 8px 16px;
     border-radius: 9px;
@@ -714,18 +747,38 @@
     color: #ffffff;
   }
 
-  dialog#manual-dialog .btn:hover {
+  dialog.panama-modal .btn:hover {
     background: #003b21;
   }
 
-  dialog#manual-dialog .btn-secondary {
+  dialog.panama-modal .btn-secondary {
     background: #f1f5f9;
     color: #0f172a;
     border-color: #cbd5e1;
   }
 
-  dialog#manual-dialog .btn-secondary:hover {
+  dialog.panama-modal .btn-secondary:hover {
     background: #e2e8f0;
+  }
+
+  .ann-modal-list {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .ann-modal-list > li {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .ann-modal-list > li:last-child {
+    border-bottom: none;
   }
 </style>
 
@@ -744,7 +797,12 @@
     </div>
   </header>
 
-  <p class="panama-status-strip" id="push-status" aria-live="polite"></p>
+  <div class="panama-push-bar">
+    <p class="panama-status-strip" id="push-status" aria-live="polite"></p>
+    <button type="button" class="panama-btn panama-btn-ghost panama-board-trigger" data-open-dialog="announcement-dialog">
+      Duyuru Panosu{% if announcements %} ({{ announcements|length }}){% endif %}
+    </button>
+  </div>
 
   {% if unplanned_days %}
     <p class="notice notice-warning" role="status">
@@ -833,72 +891,31 @@
     </section>
   </div>
 
-  <div class="panama-grid">
-    <section class="panama-panel" aria-labelledby="ann-panel-title">
-      <div class="panama-panel-head">
-        <h2 id="ann-panel-title">Ekip Duyuru Panosu</h2>
-      </div>
-      <div class="panama-panel-body">
-        <form method="post" action="{% url 'dashboard_announcement_create' %}" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-          {% csrf_token %}
-          <input type="text" name="title" placeholder="Duyuru başlığı (Örn. Hafta sonu yoğunluk / Kahve reçetesi)" required
-                 style="min-height:38px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:9px;">
-          <textarea name="body" rows="2" placeholder="Çalışanların ana sayfasında görünecek mesaj..." required
-                    style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:9px;"></textarea>
-          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
-            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600;">
-              <input type="checkbox" name="is_urgent"> Acil / Önemli duyuru olarak vurgula
-            </label>
-            <button type="submit" class="panama-btn panama-btn-primary">Duyuruyu Yayınla</button>
-          </div>
-        </form>
-
-        <ul class="rows">
-          {% for ann in announcements %}
-            <li>
-              <div>
-                <strong>{% if ann.is_urgent %}🚨 {% endif %}{{ ann.title }}</strong>
-                <span class="small muted"> · {{ ann.created_at|date:"d.m H:i" }}</span>
-                <p class="row-meta" style="white-space:pre-line;">{{ ann.body }}</p>
-              </div>
-              <form method="post" action="{% url 'dashboard_announcement_delete' ann.id %}">
-                {% csrf_token %}
-                <button type="submit" class="panama-btn panama-btn-ghost" style="min-height:32px; padding:4px 10px; font-size:0.8rem;">Kaldır</button>
-              </form>
-            </li>
-          {% empty %}
-            <li class="empty">Aktif duyuru bulunmuyor.</li>
-          {% endfor %}
-        </ul>
-      </div>
-    </section>
-
-    <section class="panama-panel" aria-labelledby="chk-panel-title">
-      <div class="panama-panel-head">
-        <h2 id="chk-panel-title">Açılış / Kapanış Kontrol Kayıtları</h2>
-        <a href="{% url 'shifts_manage' %}#checklist-manage-title" class="small">Maddeleri düzenle</a>
-      </div>
-      <div class="panama-panel-body">
-        <ul class="rows">
-          {% for rec in recent_checklists %}
-            <li>
-              <div>
-                <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
-                · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
-                <span class="small muted"> · {{ rec.completed_at|date:"d.m H:i" }}</span>
-                <p class="row-meta">
-                  {{ rec.attendance_log.shift.name|default:"Vardiya" }}
-                  {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
-                </p>
-              </div>
-            </li>
-          {% empty %}
-            <li class="empty">Son 2 günde tamamlanan kontrol listesi yok.</li>
-          {% endfor %}
-        </ul>
-      </div>
-    </section>
-  </div>
+  <section class="panama-panel" aria-labelledby="chk-panel-title">
+    <div class="panama-panel-head">
+      <h2 id="chk-panel-title">Açılış / Kapanış Kontrol Kayıtları</h2>
+      <a href="{% url 'checklist_manage' %}" class="small">Maddeleri düzenle</a>
+    </div>
+    <div class="panama-panel-body">
+      <ul class="rows">
+        {% for rec in recent_checklists %}
+          <li>
+            <div>
+              <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
+              · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
+              <span class="small muted"> · {{ rec.completed_at|date:"d.m H:i" }}</span>
+              <p class="row-meta">
+                {{ rec.attendance_log.shift.name|default:"Vardiya" }}
+                {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
+              </p>
+            </div>
+          </li>
+        {% empty %}
+          <li class="empty">Son 2 günde tamamlanan kontrol listesi yok.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
 
   <section class="panama-panel" aria-labelledby="team-four-weeks-title">
     <div class="panama-panel-head">
@@ -995,7 +1012,7 @@
   {% endif %}
 </div>
 
-<dialog id="manual-dialog" aria-labelledby="manual-title">
+<dialog id="manual-dialog" class="panama-modal" aria-labelledby="manual-title">
   <form method="post" action="{% url 'dashboard_manual_check_in' %}" class="dialog-body">
     {% csrf_token %}
     <h2 id="manual-title">Manuel giriş ekle</h2>
@@ -1025,11 +1042,71 @@
   </form>
 </dialog>
 
+<dialog id="announcement-dialog" class="panama-modal" aria-labelledby="announcement-modal-title">
+  <div class="dialog-body">
+    <h2 id="announcement-modal-title">Ekip Duyuru Panosu</h2>
+    <form method="post" action="{% url 'dashboard_announcement_create' %}" style="display:flex; flex-direction:column; gap:8px;">
+      {% csrf_token %}
+      <input type="text" name="title" placeholder="Duyuru başlığı (Örn. Hafta sonu yoğunluk / Kahve reçetesi)" required>
+      <textarea name="body" rows="2" placeholder="Çalışanların ana sayfasında görünecek mesaj..." required></textarea>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600;">
+        <input type="checkbox" name="is_urgent"> Acil / Önemli duyuru olarak vurgula
+      </label>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600;">
+        <input type="checkbox" name="auto_expire_3d"> 3 gün sonra otomatik kaldır
+      </label>
+      <button type="submit" class="panama-btn panama-btn-primary" style="width:100%;">Duyuruyu Yayınla</button>
+    </form>
+
+    <ul class="ann-modal-list">
+      {% for ann in announcements %}
+        <li>
+          <div>
+            <strong>{% if ann.is_urgent %}🚨 {% endif %}{{ ann.title }}</strong>
+            <span class="small muted"> · {{ ann.created_at|date:"d.m H:i" }}</span>
+            <p class="row-meta" style="white-space:pre-line; margin:4px 0 0;">{{ ann.body }}</p>
+          </div>
+          <form method="post" action="{% url 'dashboard_announcement_delete' ann.id %}">
+            {% csrf_token %}
+            <button type="submit" class="panama-btn panama-btn-ghost" style="min-height:32px; padding:4px 10px; font-size:0.8rem;">Kaldır</button>
+          </form>
+        </li>
+      {% empty %}
+        <li class="empty small muted">Aktif duyuru bulunmuyor.</li>
+      {% endfor %}
+    </ul>
+
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" data-close-dialog>Kapat</button>
+    </div>
+  </div>
+</dialog>
+
 <div id="panel-config" data-stamp="{{ activity_stamp }}" hidden></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  (() => {
+    document.querySelectorAll("[data-open-dialog]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dlg = document.getElementById(btn.getAttribute("data-open-dialog"));
+        if (dlg && typeof dlg.showModal === "function" && !dlg.open) {
+          dlg.showModal();
+        }
+      });
+    });
+
+    document.querySelectorAll("dialog.panama-modal").forEach((dlg) => {
+      dlg.querySelectorAll("[data-close-dialog]").forEach((closeBtn) => {
+        closeBtn.addEventListener("click", () => dlg.close());
+      });
+      dlg.addEventListener("click", (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    });
+  })();
+
   (() => {
     const tabs = document.querySelectorAll("[data-week-tab]");
     const panels = document.querySelectorAll("[data-week-panel]");
@@ -1095,9 +1172,29 @@
     const statusEl = document.getElementById("push-status");
     const subscribeUrl = "{% url 'push_subscribe_api' %}";
     const vapidPublicKey = "{{ VAPID_PUBLIC_KEY|default:''|escapejs }}";
+    if (!btn) return;
 
-    function setPushStatus(text) {
-      if (statusEl) statusEl.textContent = text;
+    let isSubscribed = false;
+
+    function setPushStatus(text, active = false) {
+      if (statusEl) {
+        statusEl.textContent = text;
+        statusEl.classList.toggle("is-active", active);
+      }
+    }
+
+    function setActiveUI() {
+      isSubscribed = true;
+      btn.textContent = "Bildirimler Açık";
+      btn.classList.add("is-active");
+      setPushStatus("Bildirimler Aktif.", true);
+    }
+
+    function setInactiveUI(text = "") {
+      isSubscribed = false;
+      btn.textContent = "Bildirimleri Aç";
+      btn.classList.remove("is-active");
+      setPushStatus(text, false);
     }
 
     function getCookie(name) {
@@ -1116,19 +1213,72 @@
       return outputArray;
     }
 
+    async function syncSubscriptionWithServer(subscription) {
+      if (!subscription) return false;
+      const res = await fetch(subscribeUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        body: JSON.stringify(subscription.toJSON()),
+      });
+      return res.ok;
+    }
+
+    async function checkExistingSubscription() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        setInactiveUI("Bu tarayıcı arka plan bildirimlerini desteklemiyor.");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setInactiveUI("Tarayıcı ayarlarından bildirim izni engellenmiş.");
+        return;
+      }
+      if (Notification.permission !== "granted") {
+        setInactiveUI("");
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (sub) {
+          setActiveUI();
+          await syncSubscriptionWithServer(sub);
+        } else {
+          setInactiveUI("");
+        }
+      } catch (e) {
+        setInactiveUI("");
+      }
+    }
+
+    async function unsubscribePush() {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (sub) {
+          await sub.unsubscribe();
+        }
+        setInactiveUI("Bildirimler kapatıldı.");
+      } catch (err) {
+        setInactiveUI("Bildirimler kapatılamadı: " + (err && err.message ? err.message : "Hata"));
+      }
+    }
+
     async function registerPushSubscription() {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-        setPushStatus("Bu tarayıcı arka plan bildirimlerini desteklemiyor.");
+        setInactiveUI("Bu tarayıcı arka plan bildirimlerini desteklemiyor.");
         return;
       }
       if (!vapidPublicKey) {
-        setPushStatus("VAPID_PUBLIC_KEY ortam değişkeni tanımlı değil.");
+        setInactiveUI("VAPID_PUBLIC_KEY ortam değişkeni tanımlı değil.");
         return;
       }
 
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        setPushStatus("Bildirim izni verilmedi.");
+        setInactiveUI("Bildirim izni verilmedi.");
         return;
       }
 
@@ -1143,42 +1293,33 @@
         });
       }
 
-      const res = await fetch(subscribeUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": getCookie("csrftoken"),
-        },
-        body: JSON.stringify(subscription.toJSON()),
-      });
-
-      if (!res.ok) {
-        setPushStatus("Abonelik sunucuya kaydedilemedi.");
+      const ok = await syncSubscriptionWithServer(subscription);
+      if (!ok) {
+        setInactiveUI("Abonelik sunucuya kaydedilemedi.");
         return;
       }
-      setPushStatus("Sekme kapalıyken de bildirim düşmesi aktif.");
+      setActiveUI();
     }
 
-    if (btn) {
-      btn.addEventListener("click", async () => {
-        btn.disabled = true;
-        try {
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        if (isSubscribed) {
+          await unsubscribePush();
+        } else {
           await registerPushSubscription();
-        } catch (err) {
-          setPushStatus("Bildirim kurulumu başarısız: " + (err && err.message ? err.message : "Hata"));
-        } finally {
-          btn.disabled = false;
         }
-      });
-    }
+      } catch (err) {
+        setInactiveUI("Bildirim kurulumu başarısız: " + (err && err.message ? err.message : "Hata"));
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
-    window.addEventListener("DOMContentLoaded", async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
-      if (Notification.permission === "granted" && vapidPublicKey) {
-        try {
-          await registerPushSubscription();
-        } catch (e) {
-        }
+    window.addEventListener("DOMContentLoaded", checkExistingSubscription);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        checkExistingSubscription();
       }
     });
   })();

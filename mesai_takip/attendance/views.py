@@ -293,6 +293,25 @@ def employee_push_subscribe_api(request):
 @employee_required
 def profile_view(request):
     today = timezone.localdate()
+    recent_logs = AttendanceLog.objects.filter(user=request.user).select_related("shift")[:10]
+
+    return render(
+        request,
+        "attendance/profile.html",
+        {
+            "status": services.employee_status(request.user),
+            "missing": services.missing_checkouts(request.user),
+            "recent_logs": recent_logs,
+            "announcements": services.active_announcements(today),
+            "checklist": services.employee_checklist_context(request.user),
+            "active_emp_tab": "home",
+        },
+    )
+
+
+@employee_required
+def employee_plan_view(request):
+    today = timezone.localdate()
     monday = monday_of(today)
     plans = WeeklyShiftPlan.objects.filter(user=request.user, week_start=monday).select_related("shift")
     plan_by_day = {p.day_of_week: p.shift for p in plans}
@@ -307,7 +326,22 @@ def profile_view(request):
         for idx, label in WeeklyShiftPlan.DAY_CHOICES
     ]
 
-    recent_logs = AttendanceLog.objects.filter(user=request.user).select_related("shift")[:10]
+    return render(
+        request,
+        "attendance/employee_plan.html",
+        {
+            "monday": monday,
+            "rows": rows,
+            "day_labels": ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
+            "team_plan": services.team_week_plan(monday),
+            "active_emp_tab": "plan",
+        },
+    )
+
+
+@employee_required
+def employee_swap_view(request):
+    today = timezone.localdate()
     incoming_swaps = (
         ShiftSwapRequest.objects.filter(
             target_user=request.user,
@@ -321,27 +355,50 @@ def profile_view(request):
         ShiftSwapRequest.objects.filter(Q(requester=request.user) | Q(target_user=request.user))
         .select_related("requester", "target_user", "requester_shift", "target_shift")[:10]
     )
+
+    return render(
+        request,
+        "attendance/employee_swap.html",
+        {
+            "swap_form": ShiftSwapCreateForm(exclude_user=request.user),
+            "incoming_swaps": incoming_swaps,
+            "my_swaps": my_swaps,
+            "active_emp_tab": "swap",
+        },
+    )
+
+
+@employee_required
+def employee_preferences_view(request):
+    today = timezone.localdate()
     my_preferences = ShiftPreference.objects.filter(user=request.user, target_date__gte=today).order_by("target_date")
 
     return render(
         request,
-        "attendance/profile.html",
+        "attendance/employee_preferences.html",
         {
-            "status": services.employee_status(request.user),
-            "missing": services.missing_checkouts(request.user),
-            "monday": monday,
-            "rows": rows,
-            "recent_logs": recent_logs,
-            "day_labels": ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
-            "team_plan": services.team_week_plan(monday),
-            "announcements": services.active_announcements(today),
-            "checklist": services.employee_checklist_context(request.user),
-            "swap_form": ShiftSwapCreateForm(exclude_user=request.user),
-            "incoming_swaps": incoming_swaps,
-            "my_swaps": my_swaps,
             "pref_form": ShiftPreferenceForm(),
             "my_preferences": my_preferences,
+            "active_emp_tab": "preferences",
+        },
+    )
+
+
+@employee_required
+def employee_account_view(request):
+    if request.method == "POST" and request.POST.get("action") == "update_email":
+        request.user.email = (request.POST.get("email") or "").strip()
+        request.user.save(update_fields=["email"])
+        messages.success(request, "E-posta adresiniz güncellendi.")
+        return redirect("employee_account")
+
+    return render(
+        request,
+        "attendance/employee_account.html",
+        {
+            "status": services.employee_status(request.user),
             "VAPID_PUBLIC_KEY": getattr(settings, "VAPID_PUBLIC_KEY", ""),
+            "active_emp_tab": "account",
         },
     )
 
@@ -352,7 +409,7 @@ def employee_swap_create(request):
     form = ShiftSwapCreateForm(request.POST, exclude_user=request.user)
     if not form.is_valid():
         messages.error(request, first_error(form))
-        return redirect("profile")
+        return redirect("employee_swap")
 
     try:
         services.create_swap_request(
@@ -366,7 +423,7 @@ def employee_swap_create(request):
         messages.error(request, exc.message)
     else:
         messages.success(request, "Vardiya takas talebiniz arkadaşınıza gönderildi.")
-    return redirect("profile")
+    return redirect("employee_swap")
 
 
 @employee_required
@@ -388,7 +445,7 @@ def employee_swap_respond(request, swap_id):
             messages.error(request, "Geçersiz işlem.")
     except AttendanceError as exc:
         messages.error(request, exc.message)
-    return redirect("profile")
+    return redirect("employee_swap")
 
 
 @employee_required
@@ -397,7 +454,7 @@ def employee_preference_save(request):
     form = ShiftPreferenceForm(request.POST)
     if not form.is_valid():
         messages.error(request, first_error(form))
-        return redirect("profile")
+        return redirect("employee_preferences")
 
     ShiftPreference.objects.update_or_create(
         user=request.user,
@@ -408,7 +465,7 @@ def employee_preference_save(request):
         },
     )
     messages.success(request, f"{form.cleaned_data['target_date']:%d.%m.%Y} tarihi için tercihiniz kaydedildi.")
-    return redirect("profile")
+    return redirect("employee_preferences")
 
 
 @employee_required
@@ -417,7 +474,7 @@ def employee_preference_delete(request, pref_id):
     pref = get_object_or_404(ShiftPreference, id=pref_id, user=request.user)
     pref.delete()
     messages.success(request, "Müsaitlik / izin tercihiniz kaldırıldı.")
-    return redirect("profile")
+    return redirect("employee_preferences")
 
 
 @employee_required
@@ -794,6 +851,11 @@ def dashboard_view(request):
         .select_related("completed_by", "attendance_log__shift")
         .order_by("-completed_at")[:8]
     )
+    announcements = (
+        Announcement.objects.filter(is_active=True)
+        .filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))
+        .select_related("created_by")[:8]
+    )
 
     return render(
         request,
@@ -817,11 +879,10 @@ def dashboard_view(request):
             "four_week_team_plans": four_week_team_plans,
             "pending_swaps": pending_swaps,
             "recent_checklists": recent_checklists,
-            "announcements": Announcement.objects.select_related("created_by")[:8],
+            "announcements": announcements,
             "announcement_form": AnnouncementForm(),
         },
     )
-
 
 @staff_required
 @require_POST
@@ -847,6 +908,8 @@ def dashboard_announcement_create(request):
     if form.is_valid():
         ann = form.save(commit=False)
         ann.created_by = request.user
+        if request.POST.get("auto_expire_3d") == "on":
+            ann.expires_on = timezone.localdate() + timedelta(days=3)
         ann.save()
         messages.success(request, f"'{ann.title}' duyurusu yayınlandı.")
     else:
@@ -1932,10 +1995,33 @@ def history_view(request):
         logs, totals = services.attendance_history(
             form.cleaned_data["start"], form.cleaned_data["end"], form.cleaned_data["employee"]
         )
+
+    today = timezone.localdate()
+    employees = list(active_employees())
+    summary_months = get_available_summary_months(today, employees)
+    requested_month_key = (request.GET.get("ay") or "").strip()
+    selected_month = next((m for m in summary_months if m["key"] == requested_month_key), None)
+    if not selected_month and summary_months:
+        selected_month = summary_months[-1]
+
+    monthly_summary = (
+        build_month_summary(selected_month["year"], selected_month["month"], employees)
+        if selected_month
+        else []
+    )
+
     return render(
         request,
         "attendance/history.html",
-        {"form": form, "logs": logs, "totals": totals, "query": request.GET.urlencode()},
+        {
+            "form": form,
+            "logs": logs,
+            "totals": totals,
+            "query": request.GET.urlencode(),
+            "summary_months": summary_months,
+            "selected_month": selected_month,
+            "monthly_summary": monthly_summary,
+        },
     )
 
 
@@ -2154,4 +2240,74 @@ def latest_notifications_api(request):
             "activity_html": render_to_string("attendance/_activity.html", context, request=request),
             "today_html": render_to_string("attendance/_today_logs.html", context, request=request),
         }
+    )
+
+@staff_required
+def checklist_manage(request):
+    shifts = list(Shift.objects.order_by("start_time", "name"))
+    editing_item = None
+    edit_id = request.GET.get("duzenle")
+    if edit_id:
+        editing_item = ChecklistTemplateItem.objects.filter(pk=edit_id).first()
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+
+        if action == "create_item":
+            post_data = request.POST.copy()
+            if not (post_data.get("sort_order") or "").strip():
+                post_data["sort_order"] = "10"
+            form = ChecklistTemplateItemForm(post_data)
+            if form.is_valid():
+                item = form.save(commit=False)
+                item.is_active = True
+                item.save()
+                messages.success(request, "Kontrol listesi maddesi eklendi.")
+            else:
+                messages.error(request, first_error(form) or "Madde eklenemedi.")
+            return redirect("checklist_manage")
+
+        if action == "update_item":
+            item_id = request.POST.get("item_id")
+            obj = ChecklistTemplateItem.objects.filter(pk=item_id).first()
+            if not obj:
+                messages.error(request, "Düzenlenecek madde bulunamadı.")
+                return redirect("checklist_manage")
+
+            post_data = request.POST.copy()
+            if not (post_data.get("sort_order") or "").strip():
+                post_data["sort_order"] = str(obj.sort_order or 10)
+            form = ChecklistTemplateItemForm(post_data, instance=obj)
+            if form.is_valid():
+                form.save()
+                messages.success(request, "Madde güncellendi.")
+            else:
+                messages.error(request, first_error(form) or "Madde güncellenemedi.")
+            return redirect("checklist_manage")
+
+        if action == "delete_item":
+            item_id = request.POST.get("item_id")
+            deleted, _ = ChecklistTemplateItem.objects.filter(pk=item_id).delete()
+            if deleted:
+                messages.success(request, "Madde silindi.")
+            else:
+                messages.error(request, "Silinecek madde bulunamadı.")
+            return redirect("checklist_manage")
+
+    edit_form = ChecklistTemplateItemForm(instance=editing_item) if editing_item else None
+    create_form = ChecklistTemplateItemForm()
+    checklist_items = list(
+        ChecklistTemplateItem.objects.select_related("shift").order_by("stage", "sort_order", "id")
+    )
+
+    return render(
+        request,
+        "attendance/checklist.html",
+        {
+            "shifts": shifts,
+            "checklist_items": checklist_items,
+            "editing_item": editing_item,
+            "edit_form": edit_form,
+            "create_form": create_form,
+        },
     )

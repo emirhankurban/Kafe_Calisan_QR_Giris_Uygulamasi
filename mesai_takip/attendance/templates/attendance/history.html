@@ -33,6 +33,276 @@
     </div>
   </form>
 
+  {% if summary_months %}
+    <style>
+      .panama-summary-card,
+      .panama-summary-card *,
+      .panama-summary-card *::before,
+      .panama-summary-card *::after {
+        box-sizing: border-box;
+      }
+
+      .panama-summary-card {
+        margin-top: 24px;
+        margin-bottom: 24px;
+        padding: 20px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .panama-summary-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 16px;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #f1f5f9;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .panama-summary-head h2 {
+        margin: 0;
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+
+      .panama-month-picker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 240px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .panama-month-picker label {
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .panama-month-picker select {
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 40px;
+        padding: 6px 10px;
+        border-radius: 9px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 0.875rem;
+      }
+
+      .panama-summary-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 12px;
+        margin-bottom: 16px;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .panama-export-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .panama-export-actions .btn {
+        flex: 1 1 220px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 42px;
+        height: auto;
+        padding: 8px 12px;
+        white-space: normal;
+        line-height: 1.25;
+        justify-content: center;
+        text-align: center;
+      }
+
+      .panama-summary-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        margin-top: 12px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .panama-summary-table {
+        width: 100%;
+        min-width: 480px;
+        border-collapse: collapse;
+        background: #ffffff;
+      }
+
+      .panama-summary-table th,
+      .panama-summary-table td {
+        white-space: nowrap;
+        vertical-align: middle;
+      }
+
+      .panama-summary-table th.col-check,
+      .panama-summary-table td.col-check {
+        width: 40px;
+        text-align: center;
+      }
+
+      @media (max-width: 640px) {
+        .panama-summary-card {
+          margin-top: 20px;
+          margin-bottom: 20px;
+          padding: 14px;
+          border-radius: 12px;
+        }
+      }
+
+      @media (min-width: 768px) {
+        .panama-month-picker {
+          width: auto;
+          flex: 0 1 auto;
+        }
+
+        .panama-month-picker select {
+          width: auto;
+          min-width: 240px;
+        }
+
+        .panama-export-actions {
+          width: auto;
+          align-items: center;
+        }
+
+        .panama-export-actions .btn {
+          flex: 0 1 auto;
+          width: auto;
+          white-space: nowrap;
+        }
+      }
+    </style>
+
+    <section class="panama-summary-card" aria-labelledby="month-summary-title">
+      <div class="panama-summary-head">
+        <h2 id="month-summary-title">Aylık çalışan gün ve saat özeti</h2>
+        <form method="get" action="" class="panama-month-picker" id="month-select-form">
+          <label for="summary-month-select">Ay:</label>
+          <select id="summary-month-select" name="ay" onchange="this.form.submit()">
+            {% for m in summary_months %}
+              <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
+                {{ m.label }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+
+      <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
+        <input type="hidden" name="ay" value="{{ selected_month.key }}">
+
+        <div class="panama-summary-toolbar">
+          <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
+          <div class="panama-export-actions">
+            <button type="submit" class="btn btn-secondary">Vardiya planı bazlı özeti Excel'e aktar</button>
+            <button type="submit"
+                    formaction="{% url 'export_monthly_actual_summary_excel' %}"
+                    class="btn btn-secondary">
+              Giriş-Çıkış bazlı özeti Excel'e aktar
+            </button>
+          </div>
+        </div>
+
+        <div class="panama-summary-table-wrap">
+          <table class="panama-summary-table">
+            <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="col-check">
+                  <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
+                </th>
+                <th scope="col">Çalışan</th>
+                <th scope="col">Vardiya günü</th>
+                <th scope="col">İzin günü</th>
+                <th scope="col">Toplam süre</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in monthly_summary %}
+                <tr>
+                  <td class="col-check">
+                    <input type="checkbox"
+                           class="summary-emp-checkbox"
+                           name="emp"
+                           value="{{ row.id }}"
+                           checked
+                           aria-label="{{ row.employee }} seç">
+                  </td>
+                  <td>{{ row.employee }}</td>
+                  <td>{{ row.shift_days }} gün</td>
+                  <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
+                  <td>{{ row.total_hours }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </form>
+    </section>
+
+    <script>
+      (() => {
+        const selectAll = document.getElementById("select-all-summary-emp");
+        const items = Array.from(document.querySelectorAll(".summary-emp-checkbox"));
+        const form = document.getElementById("monthly-summary-export-form");
+        if (!selectAll || !items.length) return;
+
+        selectAll.addEventListener("change", () => {
+          items.forEach((cb) => {
+            cb.checked = selectAll.checked;
+          });
+        });
+
+        items.forEach((cb) => {
+          cb.addEventListener("change", () => {
+            const allChecked = items.every((el) => el.checked);
+            const someChecked = items.some((el) => el.checked);
+            selectAll.checked = allChecked;
+            selectAll.indeterminate = someChecked && !allChecked;
+          });
+        });
+
+        if (form) {
+          form.addEventListener("submit", (e) => {
+            if (!items.some((el) => el.checked)) {
+              e.preventDefault();
+              alert("Excel'e aktarmak için en az bir çalışan seçin.");
+            }
+          });
+        }
+      })();
+    </script>
+  {% endif %}
+
   <section class="section" aria-labelledby="totals-title">
     <h2 id="totals-title">Toplamlar</h2>
     {% if totals %}

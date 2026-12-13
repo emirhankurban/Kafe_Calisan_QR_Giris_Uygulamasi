@@ -121,9 +121,18 @@
       <a href="{% url 'dashboard_plan' %}"{% if current == "dashboard_plan" %} aria-current="page"{% endif %}>Vardiya Planı</a>
       <a href="{% url 'shifts_manage' %}"{% if current == "shifts_manage" %} aria-current="page"{% endif %}>Vardiyalar</a>
       <a href="{% url 'employees_manage' %}"{% if current == "employees_manage" %} aria-current="page"{% endif %}>Çalışanlar</a>
+      <a href="{% url 'checklist_manage' %}"{% if current == "checklist_manage" %} aria-current="page"{% endif %}>Checklist</a>
       <a href="{% url 'history' %}"{% if current == "history" %} aria-current="page"{% endif %}>Mesai Geçmişi</a>
       <a href="{% url 'payroll' %}"{% if current == "payroll" %} aria-current="page"{% endif %}>Hakediş</a>
       <a href="{% url 'qr_display' %}"{% if current == "qr_display" %} aria-current="page"{% endif %}>QR Ekranı</a>
+    </nav>
+    {% elif user.is_authenticated %}
+    <nav class="nav" aria-label="Çalışan">
+      <a href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>Ana Sayfa</a>
+      <a href="{% url 'employee_plan' %}"{% if current == "employee_plan" %} aria-current="page"{% endif %}>Haftalık Plan</a>
+      <a href="{% url 'employee_swap' %}"{% if current == "employee_swap" %} aria-current="page"{% endif %}>Vardiya Takası</a>
+      <a href="{% url 'employee_preferences' %}"{% if current == "employee_preferences" %} aria-current="page"{% endif %}>İzin ve Vardiya Tercihi</a>
+      <a href="{% url 'employee_account' %}"{% if current == "employee_account" %} aria-current="page"{% endif %}>Profilim</a>
     </nav>
     {% endif %}
     {% endwith %}

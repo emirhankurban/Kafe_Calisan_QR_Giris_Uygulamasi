@@ -1,0 +1,243 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Profilim — Panama Takip{% endblock %}
+
+{% block content %}
+
+<style>
+  .emp-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .emp-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+  }
+  .emp-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .emp-info-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  #emp-push-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.9rem;
+    text-align: center;
+  }
+  #emp-push-status.is-active {
+    color: #004c2b;
+    font-weight: 600;
+  }
+</style>
+
+<section class="emp-card" aria-labelledby="account-info-head">
+  <h2 id="account-info-head">Kullanıcı Bilgileri</h2>
+  <div class="emp-info-grid">
+    <div class="emp-info-box">
+      <div class="small muted">Ad Soyad</div>
+      <strong>{{ request.user.get_full_name|default:"-" }}</strong>
+    </div>
+    <div class="emp-info-box">
+      <div class="small muted">Kullanıcı Adı</div>
+      <strong>{{ request.user.username }}</strong>
+    </div>
+    <div class="emp-info-box">
+      <div class="small muted">E-posta</div>
+      <strong>{{ request.user.email|default:"Tanımlı değil" }}</strong>
+    </div>
+    <div class="emp-info-box">
+      <div class="small muted">Güncel Durum</div>
+      <strong>{{ status.title }}</strong>
+    </div>
+  </div>
+</section>
+
+<section class="emp-card" aria-labelledby="account-email-head">
+  <h2 id="account-email-head">E-posta Adresi</h2>
+  <form method="post" action="{% url 'employee_account' %}" class="form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update_email">
+    <div class="field">
+      <label for="id_profile_email">E-posta Adresiniz</label>
+      <input type="email" id="id_profile_email" name="email" value="{{ request.user.email }}" placeholder="ornek@eposta.com">
+    </div>
+    <button type="submit" class="btn" style="margin-top:8px;">E-postayı Kaydet</button>
+  </form>
+</section>
+
+<section class="emp-card" aria-labelledby="account-security-head">
+  <h2 id="account-security-head">Şifre ve Bildirim Ayarları</h2>
+  <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
+    <button type="button" id="emp-push-btn" class="btn btn-secondary">Vardiya &amp; Çıkış Hatırlatıcılarını Aç</button>
+    <span id="emp-push-status" class="small muted" aria-live="polite"></span>
+  </div>
+  <a class="btn btn-secondary btn-lg" href="{% url 'password_change' %}">Şifremi değiştir</a>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const btn = document.getElementById("emp-push-btn");
+    const statusEl = document.getElementById("emp-push-status");
+    const subscribeUrl = "{% url 'employee_push_subscribe_api' %}";
+    const vapidPublicKey = "{{ VAPID_PUBLIC_KEY|default:''|escapejs }}";
+    if (!btn) return;
+
+    let isSubscribed = false;
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp("(^|;)\\s*" + name + "\\s*=\\s*([^;]+)"));
+      return match ? decodeURIComponent(match.pop()) : "";
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+      return outputArray;
+    }
+
+    function setActiveUI() {
+      isSubscribed = true;
+      btn.textContent = "Hatırlatıcılar Açık (Kapatmak için basın)";
+      statusEl.textContent = "Bildirimler aktif.";
+      statusEl.classList.add("is-active");
+    }
+
+    function setInactiveUI(msg = "") {
+      isSubscribed = false;
+      btn.textContent = "Vardiya & Çıkış Hatırlatıcılarını Aç";
+      statusEl.textContent = msg;
+      statusEl.classList.remove("is-active");
+    }
+
+    async function syncSubscriptionWithServer(sub) {
+      if (!sub) return false;
+      try {
+        const res = await fetch(subscribeUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken"),
+          },
+          body: JSON.stringify(sub.toJSON()),
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function checkExistingSubscription() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        setInactiveUI("Bu tarayıcı bildirim desteklemiyor.");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setInactiveUI("Tarayıcı ayarlarından bildirim izni engellenmiş.");
+        return;
+      }
+      if (Notification.permission !== "granted") {
+        setInactiveUI("");
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        if (!reg) {
+          setInactiveUI("");
+          return;
+        }
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          setActiveUI();
+          await syncSubscriptionWithServer(sub);
+        } else {
+          setInactiveUI("");
+        }
+      } catch (e) {
+        setInactiveUI("");
+      }
+    }
+
+    async function unsubscribe() {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (sub) {
+          await sub.unsubscribe();
+        }
+        setInactiveUI("Bildirimler kapalı.");
+      } catch (e) {
+        setInactiveUI("Bildirimler kapatılamadı.");
+      }
+    }
+
+    async function subscribe() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        setInactiveUI("Bu tarayıcı bildirim desteklemiyor.");
+        return;
+      }
+      if (!vapidPublicKey) {
+        setInactiveUI("Sunucu bildirim anahtarı eksik.");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setInactiveUI("Bildirim izni reddedildi.");
+        return;
+      }
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+      }
+      const ok = await syncSubscriptionWithServer(sub);
+      if (ok) {
+        setActiveUI();
+      } else {
+        setInactiveUI("Abonelik kaydedilemedi.");
+      }
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        if (isSubscribed) {
+          await unsubscribe();
+        } else {
+          await subscribe();
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    checkExistingSubscription();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        checkExistingSubscription();
+      }
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Vardiya Takası — Panama Takip{% endblock %}
+
+{% block content %}
+
+<style>
+  .emp-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .emp-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+  }
+  .emp-inline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .emp-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .emp-badge-wait { background: #fef3c7; color: #92400e; }
+  .emp-badge-ok { background: #dcfce7; color: #166534; }
+  .emp-badge-no { background: #fee2e2; color: #991b1b; }
+</style>
+
+<section class="emp-card" aria-labelledby="swap-head">
+  <h2 id="swap-head">Vardiya Takası</h2>
+  {% if incoming_swaps %}
+    <div style="margin-bottom:14px;">
+      <p class="small" style="font-weight:700; color:#92400e;">Size Gelen Takas Teklifleri</p>
+      {% for sw in incoming_swaps %}
+        <div style="padding:10px; border:1px solid #fde68a; background:#fffbeb; border-radius:10px; margin-top:6px;">
+          <strong>{{ sw.requester.get_full_name|default:sw.requester.username }}</strong> sizinle vardiya değiştirmek istiyor:<br>
+          <span class="small">
+            Kendi günü: <strong>{{ sw.requester_date|date:"d.m.Y" }}</strong> ({{ sw.requester_shift.name|default:"İzinli" }}) ↔
+            Sizin gününüz: <strong>{{ sw.target_date|date:"d.m.Y" }}</strong> ({{ sw.target_shift.name|default:"İzinli" }})
+          </span>
+          {% if sw.note %}<p class="small muted" style="margin:4px 0 0;">Not: {{ sw.note }}</p>{% endif %}
+          <div class="emp-inline-actions">
+            <form method="post" action="{% url 'employee_swap_respond' sw.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="accept">
+              <button type="submit" class="btn">Kabul Et</button>
+            </form>
+            <form method="post" action="{% url 'employee_swap_respond' sw.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="reject">
+              <button type="submit" class="btn btn-secondary">Reddet</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'employee_swap_create' %}" class="form">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="id_target_user">Değişim Yapılacak Arkadaş</label>
+        {{ swap_form.target_user }}
+      </div>
+      <div class="field">
+        <label for="id_requester_date">Sizin Vardiyanızın Tarihi</label>
+        {{ swap_form.requester_date }}
+      </div>
+      <div class="field">
+        <label for="id_target_date">Arkadaşınızın Tarihi</label>
+        {{ swap_form.target_date }}
+      </div>
+      <div class="field">
+        <label for="id_swap_note">Açıklama (İsteğe bağlı)</label>
+        <input type="text" id="id_swap_note" name="note" placeholder="Örn. Sınavım var, akşamla değiştirebilir miyiz?">
+      </div>
+    </div>
+    <button type="submit" class="btn" style="margin-top:8px;">Takas Talebi Gönder</button>
+  </form>
+
+  {% if my_swaps %}
+    <ul class="rows" style="margin-top:12px;">
+      {% for sw in my_swaps %}
+        <li>
+          <div class="row-main">
+            <span class="small">
+              <strong>{{ sw.requester.get_full_name|default:sw.requester.username }}</strong> ({{ sw.requester_date|date:"d.m" }} · {{ sw.requester_shift.name|default:"İzinli" }})
+              ↔
+              <strong>{{ sw.target_user.get_full_name|default:sw.target_user.username }}</strong> ({{ sw.target_date|date:"d.m" }} · {{ sw.target_shift.name|default:"İzinli" }})
+            </span>
+            {% if sw.status == "approved" %}
+              <span class="emp-badge emp-badge-ok">{{ sw.get_status_display }}</span>
+            {% elif sw.status == "rejected" or sw.status == "cancelled" %}
+              <span class="emp-badge emp-badge-no">{{ sw.get_status_display }}</span>
+            {% else %}
+              <span class="emp-badge emp-badge-wait">{{ sw.get_status_display }}</span>
+            {% endif %}
+          </div>
+          {% if sw.requester_id == request.user.id and sw.is_open %}
+            <form method="post" action="{% url 'employee_swap_respond' sw.id %}" style="margin-top:6px;">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="cancel">
+              <button type="submit" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Talebi İptal Et</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% endblock %}

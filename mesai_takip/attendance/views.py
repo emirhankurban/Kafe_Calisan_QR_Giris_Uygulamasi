@@ -1477,7 +1477,24 @@ def export_payroll_excel(request):
 def export_weekly_plan_excel(request):
     workplace = get_workplace()
     today = timezone.localdate()
-    week_blocks = get_four_full_weeks(today)
+    all_week_blocks = get_four_full_weeks(today)
+
+    raw_week = _int_or_none(request.GET.get("hafta"))
+    if raw_week in range(1, len(all_week_blocks) + 1):
+        week_blocks = [all_week_blocks[raw_week - 1]]
+        sheet_title = f"{raw_week}. Hafta Vardiya"
+        heading_title = f"{workplace.name} — {week_blocks[0]['label']} Vardiya Planı"
+        period_note = f"{week_blocks[0]['label']} (Pazartesi–Pazar)"
+        file_name = f"haftalik_vardiya_plani_{raw_week}_hafta_{today}.xlsx"
+    else:
+        week_blocks = all_week_blocks
+        sheet_title = "4 Haftalik Vardiya"
+        heading_title = f"{workplace.name} — 4 Haftalık Vardiya Planı"
+        period_start = week_blocks[0]["days"][0].strftime("%d.%m.%Y")
+        period_end = week_blocks[-1]["days"][-1].strftime("%d.%m.%Y")
+        period_note = f"Dönem: {period_start} - {period_end} (Pazartesi–Pazar, 4 Hafta)"
+        file_name = f"4_haftalik_vardiya_plani_{today}.xlsx"
+
     week_starts = [blk["week_start"] for blk in week_blocks]
 
     employees = list(active_employees())
@@ -1489,7 +1506,7 @@ def export_weekly_plan_excel(request):
 
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "4 Haftalik Vardiya"
+    ws.title = sheet_title[:31]
     ws.views.sheetView[0].showGridLines = True
 
     thin_side = Side(border_style="thin", color="CBD5E1")
@@ -1533,20 +1550,18 @@ def export_weekly_plan_excel(request):
     total_cols = 1 + len(week_blocks) * 7
 
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
-    c_title = ws.cell(row=1, column=1, value=f"{workplace.name} — 4 Haftalık Vardiya Planı")
+    c_title = ws.cell(row=1, column=1, value=heading_title)
     c_title.font = title_font
     c_title.fill = title_fill
     c_title.alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[1].height = 28
 
-    period_start = week_blocks[0]["days"][0].strftime("%d.%m.%Y")
-    period_end = week_blocks[-1]["days"][-1].strftime("%d.%m.%Y")
     now_str = timezone.localtime(timezone.now()).strftime("%d.%m.%Y %H:%M")
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=total_cols)
     c_sub = ws.cell(
         row=2,
         column=1,
-        value=f"Dönem: {period_start} - {period_end} (Pazartesi–Pazar, 4 Hafta)   |   Rapor Tarihi: {now_str}",
+        value=f"{period_note}   |   Rapor Tarihi: {now_str}",
     )
     c_sub.font = subtitle_font
     c_sub.fill = subtitle_fill
@@ -1561,7 +1576,8 @@ def export_weekly_plan_excel(request):
 
     col_cursor = 2
     day_column_meta = []
-    for w_idx, blk in enumerate(week_blocks):
+    for blk in week_blocks:
+        w_idx = blk["week_number"] - 1
         start_c = col_cursor
         end_c = col_cursor + 6
         ws.merge_cells(start_row=3, start_column=start_c, end_row=3, end_column=end_c)
@@ -1654,7 +1670,7 @@ def export_weekly_plan_excel(request):
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
-    response["Content-Disposition"] = f'attachment; filename="4_haftalik_vardiya_plani_{today}.xlsx"'
+    response["Content-Disposition"] = f'attachment; filename="{file_name}"'
     wb.save(response)
     return response
 

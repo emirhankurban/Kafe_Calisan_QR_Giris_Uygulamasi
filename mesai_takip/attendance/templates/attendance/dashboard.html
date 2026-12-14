@@ -493,7 +493,6 @@
   }
 
   #today-logs .row-actions input[type="time"],
-  #today-logs .row-actions input[type="datetime-local"],
   #today-logs .row-actions .btn {
     width: 100% !important;
     flex: 0 0 auto !important;
@@ -503,23 +502,66 @@
 
   .panama-open-form {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: 8px;
     width: 100%;
   }
 
+  .panama-normal-check {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .panama-normal-check-label {
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+
+  .panama-normal-check input[type="checkbox"].normal-checkout-cb {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    flex: 0 0 18px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    accent-color: var(--accent-green);
+    cursor: pointer;
+  }
+
   .panama-open-form input[type="datetime-local"] {
-    flex: 1 1 180px;
-    min-width: 0;
-    max-width: 100%;
-    min-height: 38px;
-    padding: 6px 10px;
+    width: 100% !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    line-height: normal !important;
+    padding: 6px 10px !important;
     border: 1px solid var(--border-strong);
     border-radius: 9px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     background: #ffffff;
     color: var(--text-primary);
+    box-sizing: border-box !important;
+  }
+
+  .panama-open-form .btn {
+    width: 100% !important;
+    min-height: 42px !important;
+    box-sizing: border-box !important;
   }
 
   .panama-missing-panel {
@@ -627,16 +669,6 @@
     .panama-panel .rows > li .row-actions {
       width: 100%;
       justify-content: flex-start;
-    }
-
-    .panama-open-form {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .panama-open-form input[type="datetime-local"],
-    .panama-open-form .btn {
-      width: 100%;
     }
   }
 
@@ -804,6 +836,53 @@
     </button>
   </div>
 
+    {% if open_logs %}
+    <section class="panama-panel panama-missing-panel" aria-labelledby="open-logs-title">
+      <div class="panama-panel-head">
+        <h2 id="open-logs-title">Çıkışı yapılmamış önceki kayıtlar</h2>
+        <span class="small muted">Çıkış saatini girin; sistem saat uydurmaz</span>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows rows-log">
+          {% for log in open_logs %}
+            <li>
+              <div>
+                <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
+                <p class="row-meta">{{ log.work_date|date:"d.m.Y" }} · {{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
+              </div>
+              <div>
+                {% if log.state == "Çıkış yok" %}<span class="tag tag-missing">Çıkış yok</span>{% else %}<span class="tag tag-in">İçeride</span>{% endif %}
+              </div>
+              <div class="row-actions">
+                <form class="panama-open-form" method="post" action="{% url 'dashboard_manual_check_out' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="log_id" value="{{ log.id }}">
+                  {% if log.shift and log.shift.end_time %}
+                    <label class="panama-normal-check" for="open-normal-{{ log.id }}">
+                      <span class="panama-normal-check-label">Normal saatinde çıktı ({{ log.shift.end_time|time:"H:i" }})</span>
+                      <input
+                        type="checkbox"
+                        id="open-normal-{{ log.id }}"
+                        class="normal-checkout-cb"
+                        data-target-input="open-out-{{ log.id }}"
+                        data-work-date="{{ log.work_date|date:'Y-m-d' }}"
+                        data-start-time="{{ log.shift.start_time|time:'H:i' }}"
+                        data-end-time="{{ log.shift.end_time|time:'H:i' }}"
+                      >
+                    </label>
+                  {% endif %}
+                  <label class="visually-hidden" for="open-out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
+                  <input type="datetime-local" id="open-out-{{ log.id }}" name="check_out_at" required>
+                  <button type="submit" class="btn btn-secondary" data-busy-text="Kaydediliyor…">Çıkışı kaydet</button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+
   {% if unplanned_days %}
     <p class="notice notice-warning" role="status">
       Önümüzdeki 7 günde hiç kimseye vardiya atanmamış gün var:
@@ -903,9 +982,9 @@
             <div>
               <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
               · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
-              <span class="small muted"> · {{ rec.completed_at|date:"d.m H:i" }}</span>
               <p class="row-meta">
                 {{ rec.attendance_log.shift.name|default:"Vardiya" }}
+                · {{ rec.completed_at|date:"d.m H:i" }}
                 {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
               </p>
             </div>
@@ -977,39 +1056,6 @@
       {% endfor %}
     </div>
   </section>
-
-  {% if open_logs %}
-    <section class="panama-panel panama-missing-panel" aria-labelledby="open-logs-title">
-      <div class="panama-panel-head">
-        <h2 id="open-logs-title">Çıkışı yapılmamış önceki kayıtlar</h2>
-        <span class="small muted">Çıkış saatini girin; sistem saat uydurmaz</span>
-      </div>
-      <div class="panama-panel-body">
-        <ul class="rows rows-log">
-          {% for log in open_logs %}
-            <li>
-              <div>
-                <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
-                <p class="row-meta">{{ log.work_date|date:"d.m.Y" }} · {{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
-              </div>
-              <div>
-                {% if log.state == "Çıkış yok" %}<span class="tag tag-missing">Çıkış yok</span>{% else %}<span class="tag tag-in">İçeride</span>{% endif %}
-              </div>
-              <div class="row-actions">
-                <form class="panama-open-form" method="post" action="{% url 'dashboard_manual_check_out' %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="log_id" value="{{ log.id }}">
-                  <label class="visually-hidden" for="open-out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
-                  <input type="datetime-local" id="open-out-{{ log.id }}" name="check_out_at" required>
-                  <button type="submit" class="btn btn-secondary" data-busy-text="Kaydediliyor…">Çıkışı kaydet</button>
-                </form>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-    </section>
-  {% endif %}
 </div>
 
 <dialog id="manual-dialog" class="panama-modal" aria-labelledby="manual-title">
@@ -1087,6 +1133,43 @@
 
 {% block scripts %}
 <script>
+  (() => {
+    function addDaysIso(isoDateStr, daysToAdd) {
+      const [y, m, d] = isoDateStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + daysToAdd));
+      const yy = dt.getUTCFullYear();
+      const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getUTCDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    function timeToMinutes(hhmm) {
+      const [h, min] = (hhmm || "00:00").split(":").map(Number);
+      return (h || 0) * 60 + (min || 0);
+    }
+
+    document.querySelectorAll(".normal-checkout-cb").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const inputId = cb.getAttribute("data-target-input");
+        const targetInput = document.getElementById(inputId);
+        if (!targetInput) return;
+
+        if (cb.checked) {
+          const workDate = cb.getAttribute("data-work-date");
+          const startTime = cb.getAttribute("data-start-time");
+          const endTime = cb.getAttribute("data-end-time");
+          const isOvernight = timeToMinutes(endTime) <= timeToMinutes(startTime);
+          const targetDate = isOvernight ? addDaysIso(workDate, 1) : workDate;
+          targetInput.value = `${targetDate}T${endTime}`;
+          targetInput.dispatchEvent(new Event("change", { bubbles: true }));
+        } else {
+          targetInput.value = "";
+          targetInput.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    });
+  })();
+
   (() => {
     document.querySelectorAll("[data-open-dialog]").forEach((btn) => {
       btn.addEventListener("click", () => {

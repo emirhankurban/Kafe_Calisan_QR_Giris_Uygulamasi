@@ -208,7 +208,7 @@ select:disabled { background: var(--canvas); color: var(--ink-2); }
 .rows .row-meta { color: var(--ink-2); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .rows .row-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; }
 .rows .row-actions form { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; }
-.rows .row-actions input { width: auto; flex: 1 1 200px; }
+.rows .row-actions input:not([type="checkbox"]) { width: 100%; flex: 0 0 auto; }
 .rows .today { background: var(--green-tint); }
 .rows .empty { color: var(--ink-2); }
 

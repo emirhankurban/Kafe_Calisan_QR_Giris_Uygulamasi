@@ -17,6 +17,18 @@
     margin: 0 0 10px;
     font-size: 1.05rem;
   }
+  .pref-cancel-form {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .pref-cancel-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 </style>
 
 <section class="emp-card" aria-labelledby="pref-head">
@@ -40,21 +52,24 @@
     </div>
     <button type="submit" class="btn btn-secondary" style="margin-top:8px;">Tercihi Kaydet</button>
   </form>
+</section>
 
-  {% if my_preferences %}
-    <ul class="rows" style="margin-top:12px;">
+{% if my_preferences %}
+  <section class="emp-card" aria-labelledby="my-prefs-head">
+    <h2 id="my-prefs-head">İzin tercihlerim</h2>
+    <ul class="rows">
       {% for pref in my_preferences %}
         <li>
           <div class="row-main">
             <span><strong>{{ pref.target_date|date:"d.m.Y" }}</strong> · {{ pref.get_preference_type_display }}{% if pref.note %} <span class="muted">({{ pref.note }})</span>{% endif %}</span>
-            <form method="post" action="{% url 'employee_preference_delete' pref.id %}">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Sil</button>
-            </form>
           </div>
+          <form method="post" action="{% url 'employee_preference_delete' pref.id %}" class="pref-cancel-form">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary pref-cancel-btn">İsteği iptal et</button>
+          </form>
         </li>
       {% endfor %}
     </ul>
-  {% endif %}
-</section>
+  </section>
+{% endif %}
 {% endblock %}

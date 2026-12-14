@@ -23,18 +23,28 @@
   }
 
   main.page > section.section,
-main.page > .emp-card,
-main.page > .emp-scan-hero,
-main.page > .emp-ann-banner {
-  border-radius: 16px !important;
-  overflow: hidden !important;
-}
+  main.page > .emp-card,
+  main.page > .emp-scan-hero,
+  main.page > .emp-ann-banner {
+    border-radius: 16px !important;
+    overflow: hidden !important;
+  }
 
-main.page > section.section > .table-wrap,
-main.page > section.section > ul.rows {
-  border-radius: 14px !important;
-  overflow: hidden !important;
-}
+  main.page > section.section > .table-wrap,
+  main.page > section.section > ul.rows {
+    border-radius: 14px !important;
+    overflow: hidden !important;
+  }
+
+  main.page > section.section > .table-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  main.page > section.section > .table-wrap th,
+  main.page > section.section > .table-wrap td {
+    white-space: nowrap;
+  }
 </style>
 
 <section class="section" aria-labelledby="my-week">

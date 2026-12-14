@@ -659,6 +659,8 @@ def create_swap_request(*, requester, target_user, requester_date, target_date, 
     tgt_shift = planned_shift(target_user, target_date)
     if not req_shift and not tgt_shift:
         raise AttendanceError("Seçilen tarihlerde iki çalışanın da planlı vardiyası bulunmuyor.")
+    if req_shift and tgt_shift and req_shift.id == tgt_shift.id:
+        raise AttendanceError("Seçilen tarihlerde iki çalışan da aynı vardiyada; takas talebi oluşturulamaz.")
 
     with transaction.atomic():
         swap = ShiftSwapRequest.objects.create(
@@ -746,6 +748,11 @@ def decide_swap_request_staff(swap, *, approve):
 
         req_shift_id = req_plan.shift_id if req_plan else None
         tgt_shift_id = tgt_plan.shift_id if tgt_plan else None
+
+        if req_shift_id is None and tgt_shift_id is None:
+            raise AttendanceError("Seçilen tarihlerde iki çalışanın da planlı vardiyası bulunmuyor.")
+        if req_shift_id and tgt_shift_id and req_shift_id == tgt_shift_id:
+            raise AttendanceError("Seçilen tarihlerde iki çalışan da aynı vardiyada; takas onaylanamaz.")
 
         if req_plan:
             req_plan.delete()

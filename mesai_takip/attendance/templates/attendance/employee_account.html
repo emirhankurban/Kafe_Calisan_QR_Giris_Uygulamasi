@@ -28,18 +28,27 @@
     border-radius: 10px;
     padding: 12px;
   }
-  #emp-push-btn {
+  .emp-security-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .emp-security-actions .btn,
+  .emp-security-actions #emp-push-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    min-height: 44px;
-    font-size: 0.9rem;
+    min-height: 48px;
+    height: 48px;
+    padding: 0 16px;
+    font-size: 1rem;
+    line-height: 1.2;
     text-align: center;
+    box-sizing: border-box;
   }
-  #emp-push-status.is-active {
-    color: #004c2b;
-    font-weight: 600;
+  #emp-push-status:empty {
+    display: none;
   }
 </style>
 
@@ -71,7 +80,7 @@
     {% csrf_token %}
     <input type="hidden" name="action" value="update_email">
     <div class="field">
-      <label for="id_profile_email">E-posta Adresiniz</label>
+      <label for="id_profile_email">E-posta Adresinizi Düzenleyebilirsiniz</label>
       <input type="email" id="id_profile_email" name="email" value="{{ request.user.email }}" placeholder="ornek@eposta.com">
     </div>
     <button type="submit" class="btn" style="margin-top:8px;">E-postayı Kaydet</button>
@@ -80,11 +89,11 @@
 
 <section class="emp-card" aria-labelledby="account-security-head">
   <h2 id="account-security-head">Şifre ve Bildirim Ayarları</h2>
-  <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
+  <div class="emp-security-actions">
     <button type="button" id="emp-push-btn" class="btn btn-secondary">Bildirimleri Aç</button>
     <span id="emp-push-status" class="small muted" aria-live="polite"></span>
+    <a class="btn btn-secondary" href="{% url 'password_change' %}">Şifremi değiştir</a>
   </div>
-  <a class="btn btn-secondary btn-lg" href="{% url 'password_change' %}">Şifremi değiştir</a>
 </section>
 {% endblock %}
 
@@ -116,8 +125,8 @@
     function setActiveUI() {
       isSubscribed = true;
       btn.textContent = "Bildirimler Açık (Kapatmak için basın)";
-      statusEl.textContent = "Bildirimler aktif.";
-      statusEl.classList.add("is-active");
+      statusEl.textContent = "";
+      statusEl.classList.remove("is-active");
     }
 
     function setInactiveUI(msg = "") {

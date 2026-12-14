@@ -130,8 +130,8 @@
     <nav class="nav" aria-label="Çalışan">
       <a href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>Ana Sayfa</a>
       <a href="{% url 'employee_plan' %}"{% if current == "employee_plan" %} aria-current="page"{% endif %}>Haftalık Plan</a>
-      <a href="{% url 'employee_swap' %}"{% if current == "employee_swap" %} aria-current="page"{% endif %}>Vardiya Takası</a>
       <a href="{% url 'employee_preferences' %}"{% if current == "employee_preferences" %} aria-current="page"{% endif %}>İzin ve Vardiya Tercihi</a>
+      <a href="{% url 'employee_swap' %}"{% if current == "employee_swap" %} aria-current="page"{% endif %}>Vardiya Takası</a>
       <a href="{% url 'employee_account' %}"{% if current == "employee_account" %} aria-current="page"{% endif %}>Profilim</a>
     </nav>
     {% endif %}

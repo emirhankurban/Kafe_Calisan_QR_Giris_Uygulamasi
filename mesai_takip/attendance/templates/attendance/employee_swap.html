@@ -33,6 +33,18 @@
   .emp-badge-wait { background: #fef3c7; color: #92400e; }
   .emp-badge-ok { background: #dcfce7; color: #166534; }
   .emp-badge-no { background: #fee2e2; color: #991b1b; }
+  .swap-cancel-form {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .swap-cancel-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 </style>
 
 <section class="emp-card" aria-labelledby="swap-head">
@@ -87,9 +99,12 @@
     </div>
     <button type="submit" class="btn" style="margin-top:8px;">Takas Talebi Gönder</button>
   </form>
+</section>
 
-  {% if my_swaps %}
-    <ul class="rows" style="margin-top:12px;">
+{% if my_swaps %}
+  <section class="emp-card" aria-labelledby="my-swaps-head">
+    <h2 id="my-swaps-head">Takas taleplerim</h2>
+    <ul class="rows">
       {% for sw in my_swaps %}
         <li>
           <div class="row-main">
@@ -107,15 +122,15 @@
             {% endif %}
           </div>
           {% if sw.requester_id == request.user.id and sw.is_open %}
-            <form method="post" action="{% url 'employee_swap_respond' sw.id %}" style="margin-top:6px;">
+            <form method="post" action="{% url 'employee_swap_respond' sw.id %}" class="swap-cancel-form">
               {% csrf_token %}
               <input type="hidden" name="decision" value="cancel">
-              <button type="submit" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Talebi İptal Et</button>
+              <button type="submit" class="btn btn-secondary swap-cancel-btn">Takası İptal Et</button>
             </form>
           {% endif %}
         </li>
       {% endfor %}
     </ul>
-  {% endif %}
-</section>
+  </section>
+{% endif %}
 {% endblock %}

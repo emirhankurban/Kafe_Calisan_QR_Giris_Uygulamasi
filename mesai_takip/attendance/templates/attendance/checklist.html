@@ -146,4 +146,31 @@
       {% endfor %}
     </ul>
   </section>
+
+  <section class="section" id="tamamlanan-kayitlar" aria-labelledby="completed-checklists-title">
+    <div class="section-head">
+      <h2 id="completed-checklists-title">Tamamlanan Kontrol Kayıtları</h2>
+      <span class="small muted">Tüm geçmiş kayıtlar</span>
+    </div>
+
+    <ul class="rows">
+      {% for rec in all_checklist_records %}
+        <li>
+          <div class="row-main">
+            <div>
+              <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
+              · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
+              <p class="row-meta">
+                {{ rec.attendance_log.shift.name|default:"Vardiya" }}
+                · {{ rec.completed_at|date:"d.m.Y H:i" }}
+                {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
+              </p>
+            </div>
+          </div>
+        </li>
+      {% empty %}
+        <li class="empty">Henüz tamamlanan kontrol kaydı bulunmuyor.</li>
+      {% endfor %}
+    </ul>
+  </section>
 {% endblock %}

@@ -2259,7 +2259,6 @@ def latest_notifications_api(request):
     )
 
 @staff_required
-@staff_required
 def checklist_manage(request):
     shifts = list(Shift.objects.order_by("start_time", "name"))
     shift_ids = {str(sh.id) for sh in shifts}
@@ -2326,12 +2325,18 @@ def checklist_manage(request):
 
     checklist_items = list(items_qs.order_by("stage", "sort_order", "id"))
 
+    all_checklist_records = list(
+        ShiftChecklistRecord.objects.select_related("completed_by", "attendance_log__shift")
+        .order_by("-completed_at")
+    )
+
     return render(
         request,
         "attendance/checklist.html",
         {
             "shifts": shifts,
             "checklist_items": checklist_items,
+            "all_checklist_records": all_checklist_records,
             "editing_item": editing_item,
             "edit_form": edit_form,
             "create_form": create_form,

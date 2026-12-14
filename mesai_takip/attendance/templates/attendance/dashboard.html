@@ -812,6 +812,21 @@
   .ann-modal-list > li:last-child {
     border-bottom: none;
   }
+
+  .panama-dash input[type="datetime-local"],
+  .panama-dash input[type="time"],
+  #today-logs input[type="datetime-local"],
+  #today-logs input[type="time"],
+  .panama-open-form input[type="datetime-local"] {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    padding: 8px 10px !important;
+    line-height: 1.2 !important;
+    box-sizing: border-box !important;
+  }
 </style>
 
 <div class="panama-dash">
@@ -958,22 +973,15 @@
       </div>
     </section>
 
-    <section class="panama-panel" aria-labelledby="activity-title">
-      <div class="panama-panel-head">
-        <h2 id="activity-title">Son hareketler</h2>
-      </div>
-      <div class="panama-panel-body">
-        <ul class="rows" id="activity-list" aria-live="polite">
-          {% include "attendance/_activity.html" %}
-        </ul>
-      </div>
-    </section>
   </div>
 
   <section class="panama-panel" aria-labelledby="chk-panel-title">
     <div class="panama-panel-head">
       <h2 id="chk-panel-title">Açılış / Kapanış Kontrol Kayıtları</h2>
-      <a href="{% url 'checklist_manage' %}" class="small">Maddeleri düzenle</a>
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <a href="{% url 'checklist_manage' %}#tamamlanan-kayitlar" class="small">Tüm kayıtları göster</a>
+        <a href="{% url 'checklist_manage' %}" class="small">Maddeleri düzenle</a>
+      </div>
     </div>
     <div class="panama-panel-body">
       <ul class="rows">
@@ -1056,6 +1064,18 @@
       {% endfor %}
     </div>
   </section>
+
+  
+    <section class="panama-panel" aria-labelledby="activity-title">
+      <div class="panama-panel-head">
+        <h2 id="activity-title">Son hareketler</h2>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows" id="activity-list" aria-live="polite">
+          {% include "attendance/_activity.html" %}
+        </ul>
+      </div>
+    </section>
 </div>
 
 <dialog id="manual-dialog" class="panama-modal" aria-labelledby="manual-title">
@@ -1270,7 +1290,7 @@
       isSubscribed = true;
       btn.textContent = "Bildirimler Açık";
       btn.classList.add("is-active");
-      setPushStatus("Bildirimler Aktif.", true);
+      setPushStatus("", false);
     }
 
     function setInactiveUI(text = "") {

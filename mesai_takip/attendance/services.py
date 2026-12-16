@@ -232,10 +232,11 @@ def shift_end_datetime(log):
 
 
 def _reminder_deadline_datetime(log, tz):
-    if log.shift is not None:
-        end_day = log.work_date + timedelta(days=1) if log.shift.crosses_midnight else log.work_date
-        return timezone.make_aware(datetime.combine(end_day, log.shift.end_time), tz)
-    return timezone.make_aware(datetime.combine(log.work_date, time(23, 59)), tz)
+    end_dt = shift_end_datetime(log)
+    if end_dt is not None:
+        return end_dt + MISSING_CHECKOUT_GRACE
+    day_end = timezone.make_aware(datetime.combine(log.work_date, time(23, 59)), tz)
+    return day_end + MISSING_CHECKOUT_GRACE
 
 
 def missing_checkout_reminder_message(log):
@@ -271,7 +272,7 @@ def dispatch_missing_checkout_reminders(now=None):
     sent_count = 0
     for log in open_logs:
         deadline = _reminder_deadline_datetime(log, tz)
-        if local_now < deadline:
+        if now < deadline:
             continue
 
         created = False

@@ -1,22 +1,32 @@
 {% for log in logs %}
-<li>
-  <div>
-    <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>{% if log.source == "manual" %} <span class="tag tag-quiet">(manuel)</span>{% endif %}
-    <p class="row-meta">{{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
+<li style="position: relative; padding: 14px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff;">
+  <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%;">
+    <div style="min-width: 0; flex: 1 1 auto;">
+      <strong style="word-break: break-word;">{{ log.user.get_full_name|default:log.user.username }}</strong>
+      <span class="row-meta" style="white-space: nowrap;">{% if log.source == "manual" %}(Manuel Eklendi){% else %}(QR İle Giriş Yaptı){% endif %}</span>
+    </div>
+    <span class="row-meta" style="flex: 0 0 auto; white-space: nowrap; font-weight: 700; text-align: right;">Vardiya: <strong>{{ log.shift.name|default:"Vardiya yok" }}</strong></span>
   </div>
-  <div>
-    {% if log.status == "late" %}<span class="tag tag-late">{{ log.late_minutes }}&nbsp;dk - Geç Kaldı</span>{% else %}<span class="tag tag-ontime">Zamanında Giriş Yaptı</span>{% endif %}
-  </div>
-  <div>
-    {% if log.check_out_at %}
-      <span class="tag tag-out">Çıkış Yaptı</span>
-      <span class="row-meta">{{ log.check_out_at|time:"H:i" }} · {{ log.worked_display }}</span>
-    {% elif log.state == "Çıkış yok" %}
-      <span class="tag tag-missing">Çıkış yapılmadı</span>
-    {% else %}
-      <span class="tag tag-in">Şuan İçeride</span>
+  <div style="display:flex; flex-direction:column; align-items:stretch; gap:8px; width:100%;">
+    {% if log.status == "late" %}
+      <span class="tag tag-late" style="width:100%; min-height:42px; display:inline-flex; align-items:center; justify-content:center;">{{ log.late_minutes }}&nbsp;dk - Geç Kaldı</span>
     {% endif %}
+    <div style="display:flex; align-items:stretch; gap:8px; width:100%;">
+      <span class="tag tag-ontime" style="flex:1 1 0; width:50% !important; min-height:42px; display:inline-flex; align-items:center; justify-content:center; text-align:center;">{{ log.check_in_at|time:"H:i" }} · Giriş Yaptı</span>
+      {% if log.check_out_at %}
+        <span class="tag tag-out" style="flex:1 1 0; width:50% !important; min-height:42px; display:inline-flex; align-items:center; justify-content:center; text-align:center;">{{ log.check_out_at|time:"H:i" }} · Çıkış Yaptı</span>
+      {% elif log.state == "Çıkış yok" %}
+        <span class="tag tag-missing" style="flex:1 1 0; width:50% !important; min-height:42px; display:inline-flex; align-items:center; justify-content:center; text-align:center;">Çıkış yapılmadı</span>
+      {% else %}
+        <span class="tag tag-in" style="flex:1 1 0; width:50% !important; min-height:42px; display:inline-flex; align-items:center; justify-content:center; text-align:center;">Şuan İçeride</span>
+      {% endif %}
+    </div>
   </div>
+  {% if log.check_out_at %}
+    <div>
+      <p class="row-meta">Çalışma süresi: <strong>{{ log.worked_display }}</strong></p>
+    </div>
+  {% endif %}
   <div class="row-actions">
     {% if not log.check_out_at %}
       <form method="post" action="{% url 'dashboard_manual_check_out' %}">

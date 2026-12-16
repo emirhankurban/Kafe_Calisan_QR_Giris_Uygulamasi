@@ -249,10 +249,13 @@
   .panama-stat-label {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
     font-size: 0.92rem;
     font-weight: 700;
     color: var(--text-secondary);
+    min-width: 0;
+    text-align: center;
   }
 
   .panama-stat-num {
@@ -261,6 +264,8 @@
     line-height: 1;
     font-variant-numeric: tabular-nums;
     color: var(--text-primary);
+    flex-shrink: 0;
+    text-align: center;
   }
 
   .panama-stat-dot {
@@ -298,7 +303,7 @@
 
   .panama-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     align-items: start;
   }
@@ -608,17 +613,47 @@
     }
 
     .panama-stats {
-      grid-template-columns: 1fr;
-      gap: 10px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
     }
 
     .panama-stat {
-      padding: 12px 15px;
-      border-radius: 14px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 8px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .panama-stat-label {
+      justify-content: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .panama-stat-dot {
+      width: 8px;
+      height: 8px;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+    }
+
+    .panama-stat.is-late .panama-stat-dot {
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+    }
+
+    .panama-stat.is-missing .panama-stat-dot,
+    .panama-stat.is-danger .panama-stat-dot {
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
     }
 
     .panama-stat-num {
-      font-size: 1.5rem;
+      font-size: 1.35rem;
+      align-self: center;
+      text-align: center;
     }
 
     .panama-panel {
@@ -830,6 +865,14 @@
 </style>
 
 <div class="panama-dash">
+
+  <div class="panama-push-bar">
+    <p class="panama-status-strip" id="push-status" aria-live="polite"></p>
+    <button type="button" class="panama-btn panama-btn-ghost panama-board-trigger" data-open-dialog="announcement-dialog">
+      Duyuru Panosu{% if announcements %} ({{ announcements|length }}){% endif %}
+    </button>
+  </div>
+
   <header class="panama-topbar">
     <div class="panama-topbar-left">
       <div class="panama-title-row">
@@ -844,14 +887,7 @@
     </div>
   </header>
 
-  <div class="panama-push-bar">
-    <p class="panama-status-strip" id="push-status" aria-live="polite"></p>
-    <button type="button" class="panama-btn panama-btn-ghost panama-board-trigger" data-open-dialog="announcement-dialog">
-      Duyuru Panosu{% if announcements %} ({{ announcements|length }}){% endif %}
-    </button>
-  </div>
-
-    {% if open_logs %}
+  {% if open_logs %}
     <section class="panama-panel panama-missing-panel" aria-labelledby="open-logs-title">
       <div class="panama-panel-head">
         <h2 id="open-logs-title">Çıkışı yapılmamış önceki kayıtlar</h2>
@@ -949,11 +985,11 @@
       <span class="panama-stat-num">{{ counts.in }}</span>
     </div>
     <div class="panama-stat is-late">
-      <span class="panama-stat-label"><span class="panama-stat-dot"></span>Geç</span>
+      <span class="panama-stat-label"><span class="panama-stat-dot"></span>Geç Giriş</span>
       <span class="panama-stat-num">{{ counts.late }}</span>
     </div>
     <div class="panama-stat is-missing{% if counts.missing %} is-danger{% endif %}">
-      <span class="panama-stat-label"><span class="panama-stat-dot"></span>Çıkış yok</span>
+      <span class="panama-stat-label"><span class="panama-stat-dot"></span>Çıkışsız Kayıt</span>
       <span class="panama-stat-num">{{ counts.missing }}</span>
     </div>
   </div>
@@ -972,12 +1008,11 @@
         <span id="poll-status" aria-live="polite">Otomatik yenileme: her 10 saniyede bir</span>
       </div>
     </section>
-
   </div>
 
   <section class="panama-panel" aria-labelledby="chk-panel-title">
     <div class="panama-panel-head">
-      <h2 id="chk-panel-title">Açılış / Kapanış Kontrol Kayıtları</h2>
+      <h2 id="chk-panel-title">Giriş / Çıkış Kontrol Kayıtları (Son 2 Gün)</h2>
       <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
         <a href="{% url 'checklist_manage' %}#tamamlanan-kayitlar" class="small">Tüm kayıtları göster</a>
         <a href="{% url 'checklist_manage' %}" class="small">Maddeleri düzenle</a>
@@ -986,13 +1021,12 @@
     <div class="panama-panel-body">
       <ul class="rows">
         {% for rec in recent_checklists %}
-          <li>
+          <li style="padding: 14px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff;">
             <div>
               <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
-              · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
+              <span class="tag tag-ontime">{{ rec.attendance_log.shift.name|default:"Vardiya" }} · {% if rec.stage == "closing" %}Vardiya Çıkışı Listesi Onaylandı{% else %}Vardiya Girişi Listesi Onaylandı{% endif %}</span>
               <p class="row-meta">
-                {{ rec.attendance_log.shift.name|default:"Vardiya" }}
-                · {{ rec.completed_at|date:"d.m H:i" }}
+                Tarih : {{ rec.completed_at|date:"d.m H:i" }}
                 {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
               </p>
             </div>
@@ -1065,17 +1099,16 @@
     </div>
   </section>
 
-  
-    <section class="panama-panel" aria-labelledby="activity-title">
-      <div class="panama-panel-head">
-        <h2 id="activity-title">Son hareketler</h2>
-      </div>
-      <div class="panama-panel-body">
-        <ul class="rows" id="activity-list" aria-live="polite">
-          {% include "attendance/_activity.html" %}
-        </ul>
-      </div>
-    </section>
+  <section class="panama-panel" aria-labelledby="activity-title">
+    <div class="panama-panel-head">
+      <h2 id="activity-title">Son hareketler</h2>
+    </div>
+    <div class="panama-panel-body">
+      <ul class="rows" id="activity-list" aria-live="polite">
+        {% include "attendance/_activity.html" %}
+      </ul>
+    </div>
+  </section>
 </div>
 
 <dialog id="manual-dialog" class="panama-modal" aria-labelledby="manual-title">

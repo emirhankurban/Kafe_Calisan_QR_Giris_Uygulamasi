@@ -555,6 +555,18 @@ def ensure_default_checklist_items():
         ChecklistTemplateItem.objects.create(stage=stage, title=title, sort_order=order)
 
 
+def _shared_shift_checklist_record(log, stage):
+    qs = ShiftChecklistRecord.objects.filter(
+        stage=stage,
+        attendance_log__work_date=log.work_date,
+    ).select_related("completed_by")
+    if log.shift_id:
+        qs = qs.filter(attendance_log__shift_id=log.shift_id)
+    else:
+        qs = qs.filter(attendance_log__shift__isnull=True)
+    return qs.order_by("completed_at", "id").first()
+
+
 def employee_checklist_context(user, now=None):
     ensure_default_checklist_items()
     now = now or timezone.now()
@@ -572,7 +584,6 @@ def employee_checklist_context(user, now=None):
     if today_log is None:
         return None
 
-    # Çalışan zaten çıkış yaptıysa kontrol listesi gösterme
     if today_log.check_out_at is not None:
         return None
 
@@ -581,12 +592,12 @@ def employee_checklist_context(user, now=None):
 
     if closing_start is not None and local_now >= closing_start:
         stage = ChecklistTemplateItem.STAGE_CLOSING
-        stage_label = "Kapanış / Çıkış"
+        stage_label = "Vardiya Çıkışı"
     else:
         stage = ChecklistTemplateItem.STAGE_OPENING
-        stage_label = "Açılış / Giriş"
+        stage_label = "Vardiya Girişi"
 
-    record = ShiftChecklistRecord.objects.filter(attendance_log=today_log, stage=stage).first()
+    record = _shared_shift_checklist_record(today_log, stage)
 
     items_qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=stage)
     if today_log.shift_id:
@@ -606,10 +617,11 @@ def employee_checklist_context(user, now=None):
         "record": record,
     }
 
+
 def submit_shift_checklist(*, user, log, stage, selected_ids, note=""):
     if stage not in (ChecklistTemplateItem.STAGE_OPENING, ChecklistTemplateItem.STAGE_CLOSING):
         raise AttendanceError("Geçersiz kontrol listesi aşaması.")
-    if ShiftChecklistRecord.objects.filter(attendance_log=log, stage=stage).exists():
+    if _shared_shift_checklist_record(log, stage) is not None:
         raise AttendanceError("Bu vardiya aşaması için kontrol listesi zaten onaylanmış.")
 
     items_qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=stage)
@@ -632,6 +644,8 @@ def submit_shift_checklist(*, user, log, stage, selected_ids, note=""):
 
     completed_titles = [it.title for it in items if it.id in selected_int_ids]
     with transaction.atomic():
+        if _shared_shift_checklist_record(log, stage) is not None:
+            raise AttendanceError("Bu vardiya aşaması için kontrol listesi zaten onaylanmış.")
         record = ShiftChecklistRecord.objects.create(
             attendance_log=log,
             stage=stage,
@@ -639,7 +653,7 @@ def submit_shift_checklist(*, user, log, stage, selected_ids, note=""):
             note=note[:300],
             completed_by=user,
         )
-        stage_text = "Kapanış" if stage == ChecklistTemplateItem.STAGE_CLOSING else "Açılış"
+        stage_text = "Vardiya Çıkışı" if stage == ChecklistTemplateItem.STAGE_CLOSING else "Vardiya Girişi"
         _schedule_staff_push(
             f"{stage_text} Kontrol Listesi Tamamlandı",
             f"{display_name(user)} ({len(completed_titles)}/{len(items)} madde) onayladı.",

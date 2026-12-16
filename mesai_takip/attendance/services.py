@@ -216,6 +216,7 @@ def record_check_out(log, *, at):
 
 CHECKOUT_MIN_GAP = timedelta(minutes=5)
 NIGHT_CHECKOUT_GRACE = timedelta(hours=4)
+MISSING_CHECKOUT_GRACE = timedelta(hours=1)
 
 STATE_IN = "İçeride"
 STATE_OUT = "Çıktı"
@@ -349,7 +350,7 @@ def attendance_state(log, now=None):
     end = shift_end_datetime(log)
     if end is None:
         return STATE_MISSING_OUT if log.work_date < timezone.localtime(now).date() else STATE_IN
-    return STATE_MISSING_OUT if now > end + NIGHT_CHECKOUT_GRACE else STATE_IN
+    return STATE_MISSING_OUT if now > end + MISSING_CHECKOUT_GRACE else STATE_IN
 
 
 ACTION_CHECK_IN = "check_in"

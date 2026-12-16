@@ -52,11 +52,19 @@
       }
 
       nav.nav {
+        position: relative !important;
         display: flex !important;
         align-items: center !important;
         gap: 0.35rem !important;
         padding: 0.45rem 1rem 0 !important;
         overflow-x: auto !important;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        contain: layout style;
+      }
+
+      nav.nav::-webkit-scrollbar {
+        display: none;
       }
 
       nav.nav a,
@@ -64,9 +72,12 @@
       nav.nav a:visited,
       nav.nav a:hover,
       nav.nav a:active {
+        position: relative !important;
+        z-index: 1 !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
+        gap: 0.42rem !important;
         padding: 0.6rem 1rem !important;
         white-space: nowrap !important;
         background: transparent !important;
@@ -76,13 +87,32 @@
         box-shadow: none !important;
         color: rgba(255, 255, 255, 0.85) !important;
         text-decoration: none !important;
-        transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+        transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      nav.nav a svg.nav-ico {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: 0.9;
+        backface-visibility: hidden;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
       }
 
       nav.nav a:hover,
       nav.nav a:focus-visible {
         background: rgba(255, 255, 255, 0.14) !important;
         color: #ffffff !important;
+      }
+
+      nav.nav a:hover svg.nav-ico {
+        opacity: 1;
+        transform: translate3d(0, -1px, 0);
       }
 
       nav.nav a[aria-current="page"],
@@ -94,7 +124,39 @@
         background-color: rgba(255, 255, 255, 0.22) !important;
         color: #ffffff !important;
         font-weight: 700 !important;
-        box-shadow: inset 0 -3px 0 #a7f3d0 !important;
+        box-shadow: none !important;
+      }
+
+      nav.nav a[aria-current="page"] svg.nav-ico {
+        opacity: 1;
+      }
+
+      .panama-nav-indicator {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        height: 3px;
+        width: 1px;
+        background: #a7f3d0;
+        border-radius: 3px 3px 0 0;
+        pointer-events: none;
+        z-index: 2;
+        transform-origin: 0 50%;
+        backface-visibility: hidden;
+        will-change: transform;
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+      }
+
+      .panama-nav-indicator.is-instant {
+        transition: none !important;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .panama-nav-indicator,
+        nav.nav a,
+        nav.nav a svg.nav-ico {
+          transition: none !important;
+        }
       }
     </style>
     <script src="{% static 'attendance/app.js' %}" defer></script>
@@ -117,22 +179,61 @@
     </header>
     {% if user.is_staff %}
     <nav class="nav" aria-label="Yönetici">
-      <a href="{% url 'dashboard' %}"{% if current == "dashboard" %} aria-current="page"{% endif %}>Bugün</a>
-      <a href="{% url 'dashboard_plan' %}"{% if current == "dashboard_plan" %} aria-current="page"{% endif %}>Vardiya Planı</a>
-      <a href="{% url 'shifts_manage' %}"{% if current == "shifts_manage" %} aria-current="page"{% endif %}>Vardiyalar</a>
-      <a href="{% url 'employees_manage' %}"{% if current == "employees_manage" %} aria-current="page"{% endif %}>Çalışanlar</a>
-      <a href="{% url 'checklist_manage' %}"{% if current == "checklist_manage" %} aria-current="page"{% endif %}>Checklist</a>
-      <a href="{% url 'history' %}"{% if current == "history" %} aria-current="page"{% endif %}>Mesai Geçmişi</a>
-      <a href="{% url 'payroll' %}"{% if current == "payroll" %} aria-current="page"{% endif %}>Hakediş</a>
-      <a href="{% url 'qr_display' %}"{% if current == "qr_display" %} aria-current="page"{% endif %}>QR Ekranı</a>
+      <a href="{% url 'dashboard' %}"{% if current == "dashboard" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Bugün</span>
+      </a>
+      <a href="{% url 'dashboard_plan' %}"{% if current == "dashboard_plan" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M13 14h3M8 18h3"/></svg>
+        <span>Vardiya Planı</span>
+      </a>
+      <a href="{% url 'shifts_manage' %}"{% if current == "shifts_manage" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Vardiyalar</span>
+      </a>
+      <a href="{% url 'employees_manage' %}"{% if current == "employees_manage" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Çalışanlar</span>
+      </a>
+      <a href="{% url 'checklist_manage' %}"{% if current == "checklist_manage" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/></svg>
+        <span>Checklist</span>
+      </a>
+      <a href="{% url 'history' %}"{% if current == "history" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span>Mesai Geçmişi</span>
+      </a>
+      <a href="{% url 'payroll' %}"{% if current == "payroll" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+        <span>Hakediş</span>
+      </a>
+      <a href="{% url 'qr_display' %}"{% if current == "qr_display" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+        <span>QR Ekranı</span>
+      </a>
     </nav>
     {% elif user.is_authenticated %}
     <nav class="nav" aria-label="Çalışan">
-      <a href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>Ana Sayfa</a>
-      <a href="{% url 'employee_plan' %}"{% if current == "employee_plan" %} aria-current="page"{% endif %}>Haftalık Plan</a>
-      <a href="{% url 'employee_preferences' %}"{% if current == "employee_preferences" %} aria-current="page"{% endif %}>İzin ve Vardiya Tercihi</a>
-      <a href="{% url 'employee_swap' %}"{% if current == "employee_swap" %} aria-current="page"{% endif %}>Vardiya Takası</a>
-      <a href="{% url 'employee_account' %}"{% if current == "employee_account" %} aria-current="page"{% endif %}>Profilim</a>
+      <a href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+        <span>Ana Sayfa</span>
+      </a>
+      <a href="{% url 'employee_plan' %}"{% if current == "employee_plan" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M13 14h3M8 18h3"/></svg>
+        <span>Haftalık Plan</span>
+      </a>
+      <a href="{% url 'employee_preferences' %}"{% if current == "employee_preferences" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 8h14"/><path d="M7 16h10"/></svg>
+        <span>İzin ve Vardiya Tercihi</span>
+      </a>
+      <a href="{% url 'employee_swap' %}"{% if current == "employee_swap" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M3 12h14"/><path d="M17 8l4 4-4 4"/><path d="M21 12H7"/></svg>
+        <span>Vardiya Takası</span>
+      </a>
+      <a href="{% url 'employee_account' %}"{% if current == "employee_account" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+        <span>Profilim</span>
+      </a>
     </nav>
     {% endif %}
     {% endwith %}
@@ -154,6 +255,116 @@
     </main>
     {% endblock %}
     {% block scripts %}{% endblock %}
+    <script id="panama-nav-indicator">
+      (() => {
+        const STORAGE_PREFIX = "panama_nav_bar_v3_";
+
+        function applyTransform(indicator, left, width, instant) {
+          const safeWidth = Math.max(1, width);
+          if (instant) {
+            indicator.classList.add("is-instant");
+          } else {
+            indicator.classList.remove("is-instant");
+          }
+          indicator.style.opacity = "1";
+          indicator.style.transform = `translate3d(${left}px, 0, 0) scaleX(${safeWidth})`;
+          if (instant) {
+            void indicator.offsetWidth;
+            requestAnimationFrame(() => indicator.classList.remove("is-instant"));
+          }
+        }
+
+        function initSlidingNavBar() {
+          document.querySelectorAll("nav.nav").forEach((nav, navIndex) => {
+            if (nav.dataset.slidingBarBound === "1") return;
+            nav.dataset.slidingBarBound = "1";
+
+            const storageKey = `${STORAGE_PREFIX}${nav.getAttribute("aria-label") || navIndex}`;
+            const indicator = document.createElement("span");
+            indicator.className = "panama-nav-indicator is-instant";
+            indicator.setAttribute("aria-hidden", "true");
+            nav.appendChild(indicator);
+
+            const links = Array.from(nav.querySelectorAll("a"));
+            const activeLink = nav.querySelector('a[aria-current="page"]') || links[0] || null;
+
+            if (!activeLink) {
+              indicator.style.opacity = "0";
+              return;
+            }
+
+            const targetLeft = activeLink.offsetLeft;
+            const targetWidth = activeLink.offsetWidth;
+
+            let saved = null;
+            try {
+              const raw = window.sessionStorage.getItem(storageKey);
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (
+                  parsed &&
+                  Date.now() - parsed.ts < 5000 &&
+                  typeof parsed.left === "number" &&
+                  typeof parsed.width === "number"
+                ) {
+                  saved = parsed;
+                }
+              }
+              window.sessionStorage.removeItem(storageKey);
+            } catch (e) {}
+
+            const hasMoved =
+              saved &&
+              (Math.abs(saved.left - targetLeft) > 1 || Math.abs(saved.width - targetWidth) > 1);
+
+            if (hasMoved) {
+              applyTransform(indicator, saved.left, saved.width, true);
+              requestAnimationFrame(() => {
+                applyTransform(indicator, targetLeft, targetWidth, false);
+              });
+            } else {
+              applyTransform(indicator, targetLeft, targetWidth, true);
+            }
+
+            if (activeLink.scrollIntoView) {
+              activeLink.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+            }
+
+            links.forEach((link) => {
+              link.addEventListener("click", () => {
+                try {
+                  window.sessionStorage.setItem(
+                    storageKey,
+                    JSON.stringify({
+                      left: link.offsetLeft,
+                      width: link.offsetWidth,
+                      ts: Date.now(),
+                    })
+                  );
+                } catch (e) {}
+
+                links.forEach((el) => el.removeAttribute("aria-current"));
+                link.setAttribute("aria-current", "page");
+                applyTransform(indicator, link.offsetLeft, link.offsetWidth, false);
+              });
+            });
+
+            window.addEventListener("resize", () => {
+              const current = nav.querySelector('a[aria-current="page"]') || activeLink;
+              if (current) {
+                applyTransform(indicator, current.offsetLeft, current.offsetWidth, true);
+              }
+            });
+          });
+        }
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", initSlidingNavBar);
+        } else {
+          initSlidingNavBar();
+        }
+      })();
+    </script>
     <script>
       (() => {
         const COOKIE_NAME = "panama_device_id";

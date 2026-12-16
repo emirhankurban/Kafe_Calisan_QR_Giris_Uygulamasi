@@ -43,18 +43,21 @@
       {% csrf_token %}
       <input type="hidden" name="log_id" value="{{ checklist.log.id }}">
       <input type="hidden" name="stage" value="{{ checklist.stage }}">
-      <input type="hidden" name="next" value="{% url 'profile' %}">
+      <input type="hidden" name="next" value="{% url 'scan_page' %}">
       {% for item in checklist.items %}
         <label style="display:flex; align-items:flex-start; gap:10px; padding:8px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; background:#f8fafc;">
-          <input type="checkbox" name="items" value="{{ item.id }}" style="width:20px; height:20px; accent-color:#004c2b;">
-          <span><strong>{{ item.title }}</strong>{% if item.is_required %} <span class="small muted">· zorunlu</span>{% endif %}</span>
+          <input type="checkbox" name="items" value="{{ item.id }}" style="width:20px; height:20px; margin-top:2px; flex-shrink:0; accent-color:#004c2b;">
+          <span>
+            <strong style="display:block;">{{ item.title }}</strong>
+            {% if item.is_required %}<span class="small" style="display:block; margin-top:2px; color:#dc2626; font-weight:600;">zorunlu</span>{% endif %}
+          </span>
         </label>
       {% endfor %}
       <div class="field" style="margin-top:8px;">
         <label for="scan-chk-note">Not (İsteğe bağlı)</label>
         <input type="text" id="scan-chk-note" name="note" placeholder="Kısa teslim notu">
       </div>
-      <button type="submit" class="btn" style="margin-top:8px;">Listeyi Onayla ve Kaydet</button>
+      <button type="submit" class="btn btn-lg" style="width:100%; display:block; margin-top:10px;">Listeyi Onayla ve Kaydet</button>
     </form>
   </section>
 {% endif %}

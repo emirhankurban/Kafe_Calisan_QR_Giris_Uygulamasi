@@ -105,11 +105,11 @@
           </div>
           <div class="row-actions">
             <a href="{% url 'shifts_manage' %}?duzenle={{ sh.id }}" class="btn btn-secondary">Düzenle</a>
-            <form method="post" style="display:inline;" onsubmit="return confirm('{{ sh.name|escapejs }} vardiyasını silmek istediğinize emin misiniz?');">
+            <form method="post" onsubmit="return confirm('{{ sh.name|escapejs }} vardiyasını silmek istediğinize emin misiniz?');">
               {% csrf_token %}
               <input type="hidden" name="action" value="delete_shift">
               <input type="hidden" name="shift_id" value="{{ sh.id }}">
-              <button type="submit" class="btn btn-secondary">Sil</button>
+              <button type="submit" class="btn btn-danger">Sil</button>
             </form>
           </div>
         </li>

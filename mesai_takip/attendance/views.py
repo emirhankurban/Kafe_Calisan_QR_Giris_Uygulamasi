@@ -180,6 +180,47 @@ def _current_qr():
     }
 
 
+def _resolve_employee_checklist(user):
+    ctx = services.employee_checklist_context(user)
+    if not ctx:
+        return None
+
+    stage = (ctx.get("stage") or "").strip().lower()
+    log = ctx.get("log")
+    closing_stages = {"closing", "exit", "checkout", "out", "cikis"}
+
+    if stage in closing_stages and log is not None:
+        entry_stages = ["entry", "opening", "checkin", "in", "giris"]
+        entry_done = ShiftChecklistRecord.objects.filter(
+            attendance_log=log,
+            stage__in=entry_stages,
+        ).exists()
+
+        if not entry_done:
+            entry_items_qs = ChecklistTemplateItem.objects.filter(
+                is_active=True,
+                stage__in=entry_stages,
+            )
+            if getattr(log, "shift_id", None):
+                entry_items_qs = entry_items_qs.filter(Q(shift_id=log.shift_id) | Q(shift__isnull=True))
+            else:
+                entry_items_qs = entry_items_qs.filter(shift__isnull=True)
+
+            entry_items = list(entry_items_qs.order_by("sort_order", "id"))
+            if entry_items:
+                entry_stage_val = entry_items[0].stage
+                return {
+                    "log": log,
+                    "stage": entry_stage_val,
+                    "stage_label": "Vardiya Giriş",
+                    "items": entry_items,
+                    "record": None,
+                }
+            return None
+
+    return ctx
+
+
 @never_cache
 @screen_or_staff_required
 def qr_display_view(request):
@@ -207,7 +248,7 @@ def qr_token_api(request):
 @ensure_csrf_cookie
 def scan_page_view(request):
     action, log = services.pending_action(request.user)
-    checklist_ctx = services.employee_checklist_context(request.user)
+    checklist_ctx = _resolve_employee_checklist(request.user)
     return render(
         request,
         "attendance/scan.html",
@@ -303,7 +344,7 @@ def profile_view(request):
             "missing": services.missing_checkouts(request.user),
             "recent_logs": recent_logs,
             "announcements": services.active_announcements(today),
-            "checklist": services.employee_checklist_context(request.user),
+            "checklist": _resolve_employee_checklist(request.user),
             "active_emp_tab": "home",
         },
     )
@@ -883,6 +924,7 @@ def dashboard_view(request):
             "announcement_form": AnnouncementForm(),
         },
     )
+
 
 @staff_required
 @require_POST
@@ -2257,6 +2299,7 @@ def latest_notifications_api(request):
             "today_html": render_to_string("attendance/_today_logs.html", context, request=request),
         }
     )
+
 
 @staff_required
 def checklist_manage(request):

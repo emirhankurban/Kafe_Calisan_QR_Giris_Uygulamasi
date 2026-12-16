@@ -24,6 +24,7 @@
     --bg-subtle: #f8fafc;
     --border-hairline: #e2e8f0;
     --border-strong: #cbd5e1;
+    --field-line: #767676;
     --text-primary: #0f172a;
     --text-secondary: #475569;
     --text-muted: #64748b;
@@ -233,17 +234,17 @@
     justify-content: space-between;
     gap: 12px;
     padding: 16px 18px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
+    background: #f0fdf4;
+    border: 1.5px solid #22c55e;
     border-radius: 16px;
-    box-shadow: var(--shadow-card);
+    box-shadow: 0 0 14px rgba(34, 197, 94, 0.28), var(--shadow-card);
     min-width: 0;
     transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   }
 
   .panama-stat:hover {
     transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
+    box-shadow: 0 0 18px rgba(34, 197, 94, 0.38), var(--shadow-hover);
   }
 
   .panama-stat-label {
@@ -253,7 +254,7 @@
     gap: 10px;
     font-size: 0.92rem;
     font-weight: 700;
-    color: var(--text-secondary);
+    color: #14532d;
     min-width: 0;
     text-align: center;
   }
@@ -263,7 +264,7 @@
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
+    color: #15803d;
     flex-shrink: 0;
     text-align: center;
   }
@@ -273,32 +274,54 @@
     height: 10px;
     border-radius: 999px;
     flex-shrink: 0;
-    background: var(--status-ok);
-    box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.14);
+    background: #16a34a;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
+  }
+
+  .panama-stat.is-late {
+    background: #fffbeb;
+    border-color: #f59e0b;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.28), var(--shadow-card);
+  }
+
+  .panama-stat.is-late:hover {
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.38), var(--shadow-hover);
+  }
+
+  .panama-stat.is-late .panama-stat-label {
+    color: #78350f;
+  }
+
+  .panama-stat.is-late .panama-stat-num {
+    color: #b45309;
   }
 
   .panama-stat.is-late .panama-stat-dot {
     background: var(--status-warn);
-    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.14);
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+  }
+
+  .panama-stat.is-missing {
+    background: #fef2f2;
+    border-color: #ef4444;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.28), var(--shadow-card);
+  }
+
+  .panama-stat.is-missing:hover {
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.38), var(--shadow-hover);
+  }
+
+  .panama-stat.is-missing .panama-stat-label {
+    color: #7f1d1d;
+  }
+
+  .panama-stat.is-missing .panama-stat-num {
+    color: #b91c1c;
   }
 
   .panama-stat.is-missing .panama-stat-dot {
     background: var(--status-danger);
-    box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
-  }
-
-  .panama-stat.is-danger {
-    background: #fef2f2;
-    border-color: #fecaca;
-  }
-
-  .panama-stat.is-danger .panama-stat-dot {
-    background: var(--status-danger);
-    box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
-  }
-
-  .panama-stat.is-danger .panama-stat-num {
-    color: #b91c1c;
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.22);
   }
 
   .panama-grid {
@@ -501,7 +524,7 @@
   #today-logs .row-actions .btn {
     width: 100% !important;
     flex: 0 0 auto !important;
-    min-height: 42px;
+    min-height: 48px;
     box-sizing: border-box;
   }
 
@@ -520,11 +543,12 @@
     justify-content: space-between !important;
     gap: 12px;
     width: 100%;
+    min-height: 48px;
     padding: 8px 12px;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-hairline);
-    border-radius: 10px;
-    font-size: 0.875rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--field-line);
+    border-radius: 0 !important;
+    font-size: 0.92rem;
     font-weight: 600;
     color: var(--text-primary);
     cursor: pointer;
@@ -550,22 +574,23 @@
 
   .panama-open-form input[type="datetime-local"] {
     width: 100% !important;
-    height: 42px !important;
-    min-height: 42px !important;
-    max-height: 42px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
     line-height: normal !important;
-    padding: 6px 10px !important;
-    border: 1px solid var(--border-strong);
-    border-radius: 9px;
-    font-size: 0.875rem;
-    background: #ffffff;
+    padding: 8px 12px !important;
+    border: 1px solid var(--field-line) !important;
+    border-radius: 0 !important;
+    font-size: 0.92rem;
+    background: #ffffff !important;
     color: var(--text-primary);
     box-sizing: border-box !important;
   }
 
   .panama-open-form .btn {
     width: 100% !important;
-    min-height: 42px !important;
+    min-height: 48px !important;
+    border-radius: 0 !important;
     box-sizing: border-box !important;
   }
 
@@ -638,16 +663,6 @@
     .panama-stat-dot {
       width: 8px;
       height: 8px;
-      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
-    }
-
-    .panama-stat.is-late .panama-stat-dot {
-      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
-    }
-
-    .panama-stat.is-missing .panama-stat-dot,
-    .panama-stat.is-danger .panama-stat-dot {
-      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
     }
 
     .panama-stat-num {
@@ -855,11 +870,14 @@
   .panama-open-form input[type="datetime-local"] {
     width: 100% !important;
     flex: 0 0 auto !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    max-height: 44px !important;
-    padding: 8px 10px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+    padding: 8px 12px !important;
     line-height: 1.2 !important;
+    border: 1px solid var(--field-line, #767676) !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
     box-sizing: border-box !important;
   }
 </style>
@@ -908,6 +926,8 @@
                 <form class="panama-open-form" method="post" action="{% url 'dashboard_manual_check_out' %}">
                   {% csrf_token %}
                   <input type="hidden" name="log_id" value="{{ log.id }}">
+                  <label class="visually-hidden" for="open-out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
+                  <input type="datetime-local" id="open-out-{{ log.id }}" name="check_out_at" required>
                   {% if log.shift and log.shift.end_time %}
                     <label class="panama-normal-check" for="open-normal-{{ log.id }}">
                       <span class="panama-normal-check-label">Normal saatinde çıktı ({{ log.shift.end_time|time:"H:i" }})</span>
@@ -922,8 +942,6 @@
                       >
                     </label>
                   {% endif %}
-                  <label class="visually-hidden" for="open-out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
-                  <input type="datetime-local" id="open-out-{{ log.id }}" name="check_out_at" required>
                   <button type="submit" class="btn btn-secondary" data-busy-text="Kaydediliyor…">Çıkışı kaydet</button>
                 </form>
               </div>

@@ -1,11 +1,70 @@
+<style>
+  @media (min-width: 768px) {
+    ul.rows:has(> li > .row-actions) {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 12px !important;
+      align-items: start !important;
+    }
+
+    ul.rows:has(> li > .row-actions) > li {
+      margin-bottom: 0 !important;
+      height: 100%;
+      box-sizing: border-box;
+    }
+
+    ul.rows:has(> li > .row-actions) > li.empty {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .panama-normal-check {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-height: 48px !important;
+    padding: 0 12px !important;
+    border: 1px solid var(--field-line, #767676) !important;
+    border-radius: 0 !important;
+    background: var(--surface, #ffffff) !important;
+    color: var(--ink, #000000) !important;
+    cursor: pointer !important;
+    box-sizing: border-box !important;
+  }
+
+  .panama-normal-check-label {
+    font-weight: 600 !important;
+    font-size: 15px !important;
+    line-height: 20px !important;
+  }
+
+  .panama-normal-check input[type="checkbox"].normal-checkout-cb {
+    width: 20px !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 auto !important;
+    accent-color: var(--green, #00361F) !important;
+    cursor: pointer !important;
+  }
+</style>
+
 {% for log in logs %}
-<li style="position: relative; padding: 14px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff;">
+<li style="position: relative; padding: 14px; margin-bottom: 10px; border-radius: 12px; background: #ffffff; {% if not log.check_out_at and log.state != 'Çıkış yok' %}border: 1.5px solid #16a34a; box-shadow: 0 0 12px rgba(22, 163, 74, 0.35);{% else %}border: 1px solid #cbd5e1;{% endif %}">
   <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%;">
     <div style="min-width: 0; flex: 1 1 auto;">
       <strong style="word-break: break-word;">{{ log.user.get_full_name|default:log.user.username }}</strong>
       <span class="row-meta" style="white-space: nowrap;">{% if log.source == "manual" %}(Manuel Eklendi){% else %}(QR İle Giriş Yaptı){% endif %}</span>
     </div>
-    <span class="row-meta" style="flex: 0 0 auto; white-space: nowrap; font-weight: 700; text-align: right;">Vardiya: <strong>{{ log.shift.name|default:"Vardiya yok" }}</strong></span>
+    <div class="row-meta" style="flex: 0 0 auto; white-space: nowrap; font-weight: 700; text-align: right; line-height: 1.3;">
+      <div>Vardiya: <strong>{{ log.shift.name|default:"Vardiya yok" }}</strong></div>
+      {% if log.shift and log.shift.start_time and log.shift.end_time %}
+        <div style="font-weight: 500; font-size: 12px;">({{ log.shift.start_time|time:"H:i" }} – {{ log.shift.end_time|time:"H:i" }})</div>
+      {% endif %}
+    </div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:stretch; gap:8px; width:100%;">
     {% if log.status == "late" %}
@@ -34,6 +93,20 @@
         <input type="hidden" name="log_id" value="{{ log.id }}">
         <label class="visually-hidden" for="out-{{ log.id }}">{{ log.user.get_full_name|default:log.user.username }} çıkış saati</label>
         <input type="datetime-local" id="out-{{ log.id }}" name="check_out_at" value="{{ now_input }}" required>
+        {% if log.state == "Çıkış yok" and log.shift and log.shift.end_time %}
+          <label class="panama-normal-check" for="today-normal-{{ log.id }}">
+            <span class="panama-normal-check-label">Normal saatinde çıktı ({{ log.shift.end_time|time:"H:i" }})</span>
+            <input
+              type="checkbox"
+              id="today-normal-{{ log.id }}"
+              class="normal-checkout-cb"
+              data-target-input="out-{{ log.id }}"
+              data-work-date="{{ log.work_date|date:'Y-m-d' }}"
+              data-start-time="{{ log.shift.start_time|time:'H:i' }}"
+              data-end-time="{{ log.shift.end_time|time:'H:i' }}"
+            >
+          </label>
+        {% endif %}
         <button type="submit" class="btn btn-secondary" data-busy-text="Kaydediliyor…">Çıkışı kaydet</button>
       </form>
     {% endif %}

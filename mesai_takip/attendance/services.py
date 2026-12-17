@@ -63,6 +63,8 @@ def planned_shift(user, day):
 
 
 def display_name(user):
+    if user is None:
+        return "Bilinmeyen Kullanıcı"
     return user.get_full_name() or user.username
 
 
@@ -110,7 +112,7 @@ def compute_punctuality(local_now, shift):
 
 def check_in_message(log):
     name = display_name(log.user)
-    hhmm = timezone.localtime(log.check_in_at).strftime("%H:%M")
+    hhmm = timezone.localtime(log.check_in_at).strftime("%H:%M") if log.check_in_at else "--:--"
     if log.source == SOURCE_MANUAL:
         shift_name = log.shift.name if log.shift else "Varsayılan"
         if log.status == "on_time":
@@ -122,8 +124,9 @@ def check_in_message(log):
 
 
 def check_out_message(log):
-    hhmm = timezone.localtime(log.check_out_at).strftime("%H:%M")
-    return f"{display_name(log.user)} saat {hhmm} çıkış yaptı. Çalışılan süre: {log.worked_display}."
+    hhmm = timezone.localtime(log.check_out_at).strftime("%H:%M") if log.check_out_at else "--:--"
+    worked = getattr(log, "worked_display", None) or "-"
+    return f"{display_name(log.user)} saat {hhmm} çıkış yaptı. Çalışılan süre: {worked}."
 
 
 def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
@@ -224,9 +227,10 @@ STATE_MISSING_OUT = "Çıkış yok"
 
 
 def shift_end_datetime(log):
-    if log.shift is None:
+    if log.shift is None or not getattr(log.shift, "end_time", None) or not getattr(log, "work_date", None):
         return None
-    end_day = log.work_date + timedelta(days=1) if log.shift.crosses_midnight else log.work_date
+    crosses = bool(getattr(log.shift, "crosses_midnight", False))
+    end_day = log.work_date + timedelta(days=1) if crosses else log.work_date
     tz = timezone.get_current_timezone()
     return timezone.make_aware(datetime.combine(end_day, log.shift.end_time), tz)
 
@@ -241,9 +245,9 @@ def _reminder_deadline_datetime(log, tz):
 
 def missing_checkout_reminder_message(log):
     name = display_name(log.user)
-    in_hhmm = timezone.localtime(log.check_in_at).strftime("%H:%M")
+    in_hhmm = timezone.localtime(log.check_in_at).strftime("%H:%M") if log.check_in_at else "--:--"
     date_str = log.work_date.strftime("%d.%m.%Y")
-    if log.shift is not None:
+    if log.shift is not None and getattr(log.shift, "end_time", None):
         shift_end_hhmm = log.shift.end_time.strftime("%H:%M")
         return (
             f"{name} ({log.shift.name}, bitiş {shift_end_hhmm}) için {date_str} "
@@ -271,31 +275,34 @@ def dispatch_missing_checkout_reminders(now=None):
 
     sent_count = 0
     for log in open_logs:
-        deadline = _reminder_deadline_datetime(log, tz)
-        if now < deadline:
-            continue
-
-        created = False
         try:
-            with transaction.atomic():
-                _, created = MissingCheckoutReminderLog.objects.get_or_create(attendance_log=log)
-                if created:
-                    _schedule_staff_push(
-                        "Gün Sonu Eksik Çıkış Hatırlatması",
-                        missing_checkout_reminder_message(log),
-                        url="/dashboard/",
-                    )
-                    _schedule_user_push(
-                        log.user,
-                        "Çıkış QR Hatırlatması",
-                        f"{log.shift.name if log.shift else 'Vardiyanız'} sona erdi. Çıkış QR kodunu okutmayı unutmayın.",
-                        url="/scan/",
-                    )
-        except IntegrityError:
-            created = False
+            deadline = _reminder_deadline_datetime(log, tz)
+            if now < deadline:
+                continue
 
-        if created:
-            sent_count += 1
+            created = False
+            try:
+                with transaction.atomic():
+                    _, created = MissingCheckoutReminderLog.objects.get_or_create(attendance_log=log)
+                    if created:
+                        _schedule_staff_push(
+                            "Gün Sonu Eksik Çıkış Hatırlatması",
+                            missing_checkout_reminder_message(log),
+                            url="/dashboard/",
+                        )
+                        _schedule_user_push(
+                            log.user,
+                            "Çıkış QR Hatırlatması",
+                            f"{log.shift.name if log.shift else 'Vardiyanız'} sona erdi. Çıkış QR kodunu okutmayı unutmayın.",
+                            url="/scan/",
+                        )
+            except IntegrityError:
+                created = False
+
+            if created:
+                sent_count += 1
+        except Exception as exc:
+            logger.warning("Eksik çıkış hatırlatması atlandı (log_id=%s): %s", getattr(log, "id", None), exc)
 
     return sent_count
 
@@ -314,22 +321,27 @@ def dispatch_shift_start_reminders(now=None, lead_minutes=30):
     ).select_related("user", "shift")
 
     for plan in plans:
-        shift_start = timezone.make_aware(datetime.combine(today, plan.shift.start_time), tz)
-        diff_minutes = (shift_start - local_now).total_seconds() / 60.0
-        if 0 < diff_minutes <= lead_minutes:
-            if not AttendanceLog.objects.filter(user=plan.user, work_date=today).exists():
-                _, created = EmployeeReminderLog.objects.get_or_create(
-                    user=plan.user,
-                    work_date=today,
-                    kind="shift_before_30m",
-                )
-                if created:
-                    _schedule_user_push(
-                        plan.user,
-                        "Vardiya Hatırlatması",
-                        f"{plan.shift.name} vardiyanız {plan.shift.start_time:%H:%M} saatinde başlıyor.",
-                        url="/scan/",
+        try:
+            if not plan.shift or not getattr(plan.shift, "start_time", None):
+                continue
+            shift_start = timezone.make_aware(datetime.combine(today, plan.shift.start_time), tz)
+            diff_minutes = (shift_start - local_now).total_seconds() / 60.0
+            if 0 < diff_minutes <= lead_minutes:
+                if not AttendanceLog.objects.filter(user=plan.user, work_date=today).exists():
+                    _, created = EmployeeReminderLog.objects.get_or_create(
+                        user=plan.user,
+                        work_date=today,
+                        kind="shift_before_30m",
                     )
+                    if created:
+                        _schedule_user_push(
+                            plan.user,
+                            "Vardiya Hatırlatması",
+                            f"{plan.shift.name} vardiyanız {plan.shift.start_time:%H:%M} saatinde başlıyor.",
+                            url="/scan/",
+                        )
+        except Exception as exc:
+            logger.warning("Vardiya başlangıç hatırlatması atlandı (plan_id=%s): %s", getattr(plan, "id", None), exc)
 
 
 def open_night_log(user, at):
@@ -339,8 +351,10 @@ def open_night_log(user, at):
         .select_related("shift", "user")
         .first()
     )
-    if log and log.shift and log.shift.crosses_midnight and at <= shift_end_datetime(log) + NIGHT_CHECKOUT_GRACE:
-        return log
+    if log and log.shift and getattr(log.shift, "crosses_midnight", False):
+        end_dt = shift_end_datetime(log)
+        if end_dt and at <= end_dt + NIGHT_CHECKOUT_GRACE:
+            return log
     return None
 
 
@@ -350,7 +364,7 @@ def attendance_state(log, now=None):
         return STATE_OUT
     end = shift_end_datetime(log)
     if end is None:
-        return STATE_MISSING_OUT if log.work_date < timezone.localtime(now).date() else STATE_IN
+        return STATE_MISSING_OUT if log.work_date and log.work_date < timezone.localtime(now).date() else STATE_IN
     return STATE_MISSING_OUT if now > end + MISSING_CHECKOUT_GRACE else STATE_IN
 
 
@@ -507,7 +521,7 @@ def team_week_plan(monday):
         .order_by("first_name", "username")
     )
     plans = WeeklyShiftPlan.objects.filter(week_start=monday, user__in=users).select_related("shift")
-    by_cell = {(p.user_id, p.day_of_week): p.shift.name for p in plans}
+    by_cell = {(p.user_id, p.day_of_week): p.shift.name for p in plans if p.shift}
     return [
         {"name": display_name(u), "days": [by_cell.get((u.id, d), DAY_OFF_LABEL) for d in range(7)]}
         for u in users
@@ -515,14 +529,23 @@ def team_week_plan(monday):
 
 
 def activity_events(limit=15):
-    recent_in = AttendanceLog.objects.select_related("user", "shift").order_by("-check_in_at")[:limit]
+    recent_in = (
+        AttendanceLog.objects.filter(check_in_at__isnull=False)
+        .select_related("user", "shift")
+        .order_by("-check_in_at")[:limit]
+    )
     recent_out = (
         AttendanceLog.objects.filter(check_out_at__isnull=False)
         .select_related("user", "shift")
         .order_by("-check_out_at")[:limit]
     )
-    events = [{"at": log.check_in_at, "kind": "in", "message": check_in_message(log)} for log in recent_in]
-    events += [{"at": log.check_out_at, "kind": "out", "message": check_out_message(log)} for log in recent_out]
+    events = []
+    for log in recent_in:
+        if log.check_in_at is not None:
+            events.append({"at": log.check_in_at, "kind": "in", "message": check_in_message(log)})
+    for log in recent_out:
+        if log.check_out_at is not None:
+            events.append({"at": log.check_out_at, "kind": "out", "message": check_out_message(log)})
     events.sort(key=lambda event: event["at"], reverse=True)
     return events[:limit]
 

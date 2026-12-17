@@ -642,18 +642,17 @@ def get_available_summary_months(today, employees):
         )
 
     cur_start, cur_end = _month_bounds(today.year, today.month)
-    if _month_has_plan_entries(cur_start, cur_end, employees) or True:
-        months.append(
-            {
-                "key": f"{today.year:04d}-{today.month:02d}",
-                "year": today.year,
-                "month": today.month,
-                "start_date": cur_start,
-                "end_date": cur_end,
-                "label": f"{MONTH_NAMES_TR[today.month]} {today.year} (Aktif Ay · {cur_start:%d.%m}–{cur_end:%d.%m})",
-                "is_current": True,
-            }
-        )
+    months.append(
+        {
+            "key": f"{today.year:04d}-{today.month:02d}",
+            "year": today.year,
+            "month": today.month,
+            "start_date": cur_start,
+            "end_date": cur_end,
+            "label": f"{MONTH_NAMES_TR[today.month]} {today.year} (Aktif Ay · {cur_start:%d.%m}–{cur_end:%d.%m})",
+            "is_current": True,
+        }
+    )
     return months
 
 
@@ -861,8 +860,15 @@ def build_week_summary(week_start, employees):
 @staff_required
 def dashboard_view(request):
     now = timezone.now()
-    services.dispatch_missing_checkout_reminders(now)
-    services.dispatch_shift_start_reminders(now, lead_minutes=30)
+    try:
+        services.dispatch_missing_checkout_reminders(now)
+    except Exception:
+        pass
+    try:
+        services.dispatch_shift_start_reminders(now, lead_minutes=30)
+    except Exception:
+        pass
+
     today = timezone.localtime(now).date()
     today_ctx = _today_logs_context(today)
     open_logs = _with_state(
@@ -2289,8 +2295,14 @@ def history_export_excel(request):
 @staff_api_required
 def latest_notifications_api(request):
     now = timezone.now()
-    services.dispatch_missing_checkout_reminders(now)
-    services.dispatch_shift_start_reminders(now, lead_minutes=30)
+    try:
+        services.dispatch_missing_checkout_reminders(now)
+    except Exception:
+        pass
+    try:
+        services.dispatch_shift_start_reminders(now, lead_minutes=30)
+    except Exception:
+        pass
     context = {"activity": services.activity_events(), **_today_logs_context(timezone.localdate(now))}
     return JsonResponse(
         {

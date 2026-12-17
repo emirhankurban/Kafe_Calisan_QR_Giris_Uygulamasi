@@ -138,7 +138,7 @@ VAPID_PRIVATE_KEY = os.environ.get(
 )
 VAPID_ADMIN_EMAIL = os.environ.get(
     "VAPID_ADMIN_EMAIL",
-    "mailto:admin@golhisarsubesi.com.tr",
+    "mailto:emirhan.kurban@outlook.com",
 )
 
 LOGGING = {

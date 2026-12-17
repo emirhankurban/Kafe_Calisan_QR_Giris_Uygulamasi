@@ -10,7 +10,14 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
-from pywebpush import WebPushException, webpush
+
+try:
+    from pywebpush import WebPushException, webpush
+except ImportError:
+    webpush = None
+
+    class WebPushException(Exception):
+        pass
 
 from .models import (
     Announcement,
@@ -130,9 +137,12 @@ def check_out_message(log):
 
 
 def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
+    if webpush is None:
+        return
+
     public_key = getattr(settings, "VAPID_PUBLIC_KEY", "")
     private_key = getattr(settings, "VAPID_PRIVATE_KEY", "")
-    subject = getattr(settings, "VAPID_ADMIN_EMAIL", "mailto:admin@example.com")
+    subject = getattr(settings, "VAPID_ADMIN_EMAIL", "mailto:emirhan.kurban@outlook.com")
 
     if not public_key or not private_key:
         return

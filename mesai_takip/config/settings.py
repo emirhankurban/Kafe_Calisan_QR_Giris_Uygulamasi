@@ -78,7 +78,7 @@ TEMPLATES = [
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("DJANGO_DB_PATH") or BASE_DIR / "db.sqlite3",
+        "NAME": os.environ.get("DJANGO_DB_PATH") or (BASE_DIR / "db.sqlite3"),
     }
 }
 
@@ -110,7 +110,7 @@ USE_I18N = True
 USE_TZ = True
 
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATICFILES_DIRS = [
     BASE_DIR / "images",
 ]
@@ -128,6 +128,15 @@ if env_bool("DJANGO_BEHIND_PROXY", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS") or 0)
 
-VAPID_PUBLIC_KEY = "BLGyVCPLHUmsd1zEXHIcwkIKZzTV8SS_PR9mVv3iaFVEVTU5TYxApr2lMmS0toQuMmZeatJ_Xbxroa6TFSYRSIg"
-VAPID_PRIVATE_KEY = "RdD-HGQkZulJ2abnJItGi7hxHMv5ERThB_l4AVhuVd8"
-VAPID_ADMIN_EMAIL = "mailto:admin@panamatakip.com"
+VAPID_PUBLIC_KEY = os.environ.get(
+    "VAPID_PUBLIC_KEY",
+    "BLGyVCPLHUmsd1zEXHIcwkIKZzTV8SS_PR9mVv3iaFVEVTU5TYxApr2lMmS0toQuMmZeatJ_Xbxroa6TFSYRSIg",
+)
+VAPID_PRIVATE_KEY = os.environ.get(
+    "VAPID_PRIVATE_KEY",
+    "RdD-HGQkZulJ2abnJItGi7hxHMv5ERThB_l4AVhuVd8",
+)
+VAPID_ADMIN_EMAIL = os.environ.get(
+    "VAPID_ADMIN_EMAIL",
+    "mailto:admin@golhisarsubesi.com.tr",
+)

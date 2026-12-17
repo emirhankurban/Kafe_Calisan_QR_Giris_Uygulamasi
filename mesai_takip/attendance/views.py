@@ -910,7 +910,10 @@ def dashboard_view(request):
         {
             "today": today,
             **today_ctx,
-            "open_logs": [log for log in open_logs if log.work_date < today],
+            "open_logs": [
+                log for log in open_logs
+                if log.work_date < today and log.state == services.STATE_MISSING_OUT
+            ],
             "counts": {
                 "in": sum(1 for log in open_logs if log.state == services.STATE_IN),
                 "late": sum(1 for log in today_ctx["logs"] if log.status == "late"),

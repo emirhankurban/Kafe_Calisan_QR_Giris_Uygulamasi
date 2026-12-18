@@ -8,36 +8,21 @@
 {% endblock %}
 
 {% block content %}
-{% if action == "done" %}
-<section class="band band-done" role="status">
-  <p class="band-label">Bugün</p>
-  <h1 class="band-title">Mesai tamamlandı</h1>
-  <p class="band-detail">{{ log.check_in_at|time:"H:i" }} – {{ log.check_out_at|time:"H:i" }} · {{ log.worked_display }}</p>
-</section>
-{% elif action == "no_shift" %}
-<section class="band band-off" role="status">
-  <p class="band-label">Bugün</p>
-  <h1 class="band-title">İzinlisiniz</h1>
-  <p class="band-detail">Aktif vardiya bulunamadı; QR ile giriş yapılamaz. Yanlışsa yöneticinize söyleyin.</p>
-</section>
-{% else %}
-<div class="page-head">
-  <h1>{% if action == "check_out" %}Çıkış için okut{% else %}Giriş için okut{% endif %}</h1>
-  <p>{% if action == "check_out" %}Giriş saatiniz {{ log.check_in_at|time:"H:i" }}. {% endif %}Kamerayı açın ve tezgâhtaki ekranda görünen kodu okutun.</p>
-</div>
 
-<p id="location-status" class="small muted" aria-live="polite">Konum alınıyor…</p>
-
-<button type="button" id="start-camera" class="btn btn-lg">Kamerayı aç</button>
-<div id="camera" class="camera" hidden>
-  <div id="reader" role="region" aria-label="Kamera görüntüsü"></div>
-  <p class="small muted" id="camera-hint">QR kodu beyaz çerçevenin içine getirin; okununca kendiliğinden gönderilir</p>
-</div>
-<div id="scan-result" aria-live="polite"></div>
-{% endif %}
-
-{% if checklist and not checklist.record and checklist.items %}
+{% if checklist and checklist.blocked_by_opening %}
+  <section class="card" style="margin-top:16px; padding:16px; border-radius:14px; background:#fff; border:1px solid #f59e0b;">
+    <p class="notice notice-warning" role="alert" style="margin:0;">
+      Lütfen önce <strong>Vardiya Girişi</strong> kontrol listesini onaylayın.
+    </p>
+  </section>
+{% elif checklist and not checklist.record and checklist.items %}
   <section class="card" style="margin-top:16px; padding:16px; border-radius:14px; background:#fff; border:1px solid #e2e8f0;">
+    {% if action == "check_out" and checklist.stage == "closing" %}
+      <p class="notice notice-warning" role="alert" style="margin:0 0 12px;">
+        Çıkış QR kodunu okutmak için lütfen önce <strong>Vardiya Çıkışı</strong> kontrol listesini onaylayın.
+      </p>
+    {% endif %}
+
     <h2 style="margin-top:0; font-size:1.05rem;">{{ checklist.stage_label }} Kontrol Listesi</h2>
     <form method="post" action="{% url 'employee_checklist_submit' %}">
       {% csrf_token %}
@@ -60,6 +45,52 @@
       <button type="submit" class="btn btn-lg" style="width:100%; display:block; margin-top:10px;">Listeyi Onayla ve Kaydet</button>
     </form>
   </section>
+{% endif %}
+
+{% if action == "done" %}
+<section class="band band-done" role="status">
+  <p class="band-label">Bugün</p>
+  <h1 class="band-title">Mesai tamamlandı</h1>
+  <p class="band-detail">{{ log.check_in_at|time:"H:i" }} – {{ log.check_out_at|time:"H:i" }} · {{ log.worked_display }}</p>
+</section>
+{% elif action == "no_shift" %}
+<section class="band band-off" role="status">
+  <p class="band-label">Bugün</p>
+  <h1 class="band-title">İzinlisiniz</h1>
+  <p class="band-detail">Aktif vardiya bulunamadı; QR ile giriş yapılamaz. Yanlışsa yöneticinize söyleyin.</p>
+</section>
+{% else %}
+<section class="card" style="margin-top:16px; padding:16px; border-radius:14px; background:#fff; border:1px solid #e2e8f0;{% if action == 'check_out' and checklist and not checklist.record and checklist.items or action == 'check_out' and checklist and checklist.blocked_by_opening %} opacity:0.65;{% endif %}">
+  <div class="page-head" style="margin-top:0;">
+    <h1 style="margin-top:0;">{% if action == "check_out" %}Çıkış için okut{% else %}Giriş için okut{% endif %}</h1>
+    <p style="margin-bottom:0;">
+      {% if action == "check_out" and checklist and checklist.blocked_by_opening %}
+        Vardiya Girişi kontrol listesi onaylanmadan çıkış kamerası açılamaz.
+      {% elif action == "check_out" and checklist and not checklist.record and checklist.items %}
+        Kontrol listesi onaylanmadan çıkış kamerası açılamaz.
+      {% else %}
+        {% if action == "check_out" %}Giriş saatiniz {{ log.check_in_at|time:"H:i" }}. {% endif %}Kamerayı açın ve tezgâhtaki ekranda görünen kodu okutun.
+      {% endif %}
+    </p>
+  </div>
+
+  <p id="location-status" class="small muted" aria-live="polite" style="margin:8px 0 14px;">Konum alınıyor…</p>
+
+  <button
+    type="button"
+    id="start-camera"
+    class="btn btn-lg"
+    style="width:100%;"
+    {% if action == "check_out" and checklist and not checklist.record and checklist.items or action == "check_out" and checklist and checklist.blocked_by_opening %}disabled aria-disabled="true"{% endif %}
+  >
+    {% if action == "check_out" and checklist and not checklist.record and checklist.items or action == "check_out" and checklist and checklist.blocked_by_opening %}Önce Kontrol Listesini Onaylayın{% else %}Kamerayı aç{% endif %}
+  </button>
+  <div id="camera" class="camera" hidden>
+    <div id="reader" role="region" aria-label="Kamera görüntüsü"></div>
+    <p class="small muted" id="camera-hint">QR kodu beyaz çerçevenin içine getirin; okununca kendiliğinden gönderilir</p>
+  </div>
+  <div id="scan-result" aria-live="polite"></div>
+</section>
 {% endif %}
 
 <a class="btn btn-secondary btn-lg" href="{% url 'profile' %}" style="margin-top:12px;">Ana sayfaya dön</a>
@@ -160,29 +191,31 @@
       }, 3000);
     }
 
-    startBtn.addEventListener("click", async () => {
-      if (typeof Html5Qrcode === "undefined") {
-        showResult("QR okuyucu yüklenemedi. Sayfayı yenileyin.", "error");
-        return;
-      }
-      startBtn.disabled = true;
-      startBtn.textContent = "Kamera açılıyor…";
-      cameraEl.hidden = false;
-      scanner = scanner || new Html5Qrcode("reader");
-      try {
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: guideBox },
-          onDecode,
-        );
-        startBtn.hidden = true;
-      } catch (e) {
-        cameraEl.hidden = true;
-        startBtn.disabled = false;
-        startBtn.textContent = "Kamerayı aç";
-        showResult("Kamera açılamadı. Tarayıcı ayarlarından kamera izni verin.", "error");
-      }
-    });
+    if (startBtn && !startBtn.disabled) {
+      startBtn.addEventListener("click", async () => {
+        if (typeof Html5Qrcode === "undefined") {
+          showResult("QR okuyucu yüklenemedi. Sayfayı yenileyin.", "error");
+          return;
+        }
+        startBtn.disabled = true;
+        startBtn.textContent = "Kamera açılıyor…";
+        cameraEl.hidden = false;
+        scanner = scanner || new Html5Qrcode("reader");
+        try {
+          await scanner.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: guideBox },
+            onDecode,
+          );
+          startBtn.hidden = true;
+        } catch (e) {
+          cameraEl.hidden = true;
+          startBtn.disabled = false;
+          startBtn.textContent = "Kamerayı aç";
+          showResult("Kamera açılamadı. Tarayıcı ayarlarından kamera izni verin.", "error");
+        }
+      });
+    }
   });
 </script>
 {% endif %}

@@ -616,16 +616,32 @@ def employee_checklist_context(user, now=None):
     )
     if today_log is None:
         today_log = open_night_log(user, now)
-    if today_log is None:
+    if today_log is None or today_log.check_out_at is not None:
         return None
 
-    if today_log.check_out_at is not None:
-        return None
+    def _get_items(st):
+        qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=st)
+        if today_log.shift_id:
+            qs = qs.filter(Q(shift_id=today_log.shift_id) | Q(shift__isnull=True))
+        else:
+            qs = qs.filter(shift__isnull=True)
+        return list(qs.order_by("sort_order", "id"))
 
     end_dt = shift_end_datetime(today_log)
     closing_start = (end_dt - timedelta(hours=1)) if end_dt is not None else None
 
     if closing_start is not None and local_now >= closing_start:
+        opening_items = _get_items(ChecklistTemplateItem.STAGE_OPENING)
+        opening_record = _shared_shift_checklist_record(today_log, ChecklistTemplateItem.STAGE_OPENING)
+        if opening_items and opening_record is None:
+            return {
+                "log": today_log,
+                "stage": ChecklistTemplateItem.STAGE_CLOSING,
+                "stage_label": "Vardiya Çıkışı",
+                "items": [],
+                "record": None,
+                "blocked_by_opening": True,
+            }
         stage = ChecklistTemplateItem.STAGE_CLOSING
         stage_label = "Vardiya Çıkışı"
     else:
@@ -633,14 +649,7 @@ def employee_checklist_context(user, now=None):
         stage_label = "Vardiya Girişi"
 
     record = _shared_shift_checklist_record(today_log, stage)
-
-    items_qs = ChecklistTemplateItem.objects.filter(is_active=True, stage=stage)
-    if today_log.shift_id:
-        items_qs = items_qs.filter(Q(shift_id=today_log.shift_id) | Q(shift__isnull=True))
-    else:
-        items_qs = items_qs.filter(shift__isnull=True)
-
-    items = list(items_qs.order_by("sort_order", "id"))
+    items = _get_items(stage)
     if not items and record is None:
         return None
 
@@ -650,6 +659,7 @@ def employee_checklist_context(user, now=None):
         "stage_label": stage_label,
         "items": items,
         "record": record,
+        "blocked_by_opening": False,
     }
 
 

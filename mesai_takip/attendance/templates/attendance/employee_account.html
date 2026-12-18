@@ -19,14 +19,37 @@
   }
   .emp-info-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: 1fr;
     gap: 12px;
+  }
+  @media (min-width: 640px) {
+    .emp-info-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   .emp-info-box {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     padding: 12px;
+  }
+  #id_profile_email {
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: 1rem;
+    box-sizing: border-box;
+  }
+  .email-save-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    margin-top: 8px;
+    box-sizing: border-box;
   }
   .emp-security-actions {
     display: flex;
@@ -83,7 +106,7 @@
       <label for="id_profile_email">E-posta Adresinizi Düzenleyebilirsiniz</label>
       <input type="email" id="id_profile_email" name="email" value="{{ request.user.email }}" placeholder="ornek@eposta.com">
     </div>
-    <button type="submit" class="btn" style="margin-top:8px;">E-postayı Kaydet</button>
+    <button type="submit" class="btn email-save-btn">E-postayı Kaydet</button>
   </form>
 </section>
 

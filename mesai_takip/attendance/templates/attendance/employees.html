@@ -31,7 +31,7 @@
       <div class="field">
         <label for="id_password">İlk şifre</label>
         <input type="password" id="id_password" name="password" autocomplete="new-password" required aria-describedby="password-help{% if form.password.errors %} password-error{% endif %}"{% if form.password.errors %} aria-invalid="true"{% endif %} />
-        <p class="help" id="password-help">Çalışan ilk girişten sonra kendi şifresini seçebilir</p>
+        <p class="help" id="password-help">Çalışan ilk girişten sonra kendi şifresini değiştirebilir.</p>
         {% for error in form.password.errors %}
         <p class="error" id="password-error" role="alert">{{ error }}</p>
         {% endfor %}

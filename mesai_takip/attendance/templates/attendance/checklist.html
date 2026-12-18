@@ -155,18 +155,17 @@
 
     <ul class="rows">
       {% for rec in all_checklist_records %}
-        <li>
-          <div class="row-main">
-            <div>
-              <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
-              · <span class="tag tag-ontime">{{ rec.get_stage_display }}</span>
-              <p class="row-meta">
-                {{ rec.attendance_log.shift.name|default:"Vardiya" }}
-                · {{ rec.completed_at|date:"d.m.Y H:i" }}
-                {% if rec.note %} · Not: <strong>{{ rec.note }}</strong>{% endif %}
-              </p>
-            </div>
+        <li style="display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:14px; margin-bottom:10px; border:1px solid #cbd5e1; border-radius:12px; background:#ffffff;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;">
+            <strong>{{ rec.completed_by.get_full_name|default:rec.completed_by.username }}</strong>
+            <span class="small muted" style="white-space:nowrap; font-weight:600; flex-shrink:0;">{{ rec.completed_at|date:"d.m H:i" }}</span>
           </div>
+          <span class="tag tag-ontime" style="display:flex; align-items:center; justify-content:center; width:100%; box-sizing:border-box; padding:8px 12px; text-align:center;">
+            {{ rec.attendance_log.shift.name|default:"Vardiya" }} · {% if rec.stage == "closing" %}Vardiya Çıkış Listesi Onaylandı{% else %}Vardiya Giriş Listesi Onaylandı{% endif %}
+          </span>
+          {% if rec.note %}
+            <p class="row-meta" style="margin:0;">Not: <strong>{{ rec.note }}</strong></p>
+          {% endif %}
         </li>
       {% empty %}
         <li class="empty">Henüz tamamlanan kontrol kaydı bulunmuyor.</li>

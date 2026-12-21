@@ -976,7 +976,7 @@ def dashboard_announcement_create(request):
         ann.save()
         services.send_employees_push_notification(
             f"Yeni Duyuru: {ann.title}",
-            (ann.message or ann.content or "Duyuru panosunu kontrol edin.")[:120],
+            (ann.body or "Duyuru panosunu kontrol edin.")[:120],
             url="/",
         )
         messages.success(request, f"'{ann.title}' duyurusu yayınlandı.")

@@ -652,8 +652,12 @@ def notify_weekly_plan_changes(week_start, before_plans, employees, actor=None):
         if not changed_days:
             continue
 
-        body = f"{week_start:%d.%m} haftası planınız güncellendi (" + ", ".join(changed_days) + ")."
-        tag = f"plan-update-{week_start.isoformat()}-{emp.id}"
+        changed_count = len(changed_days)
+        body = (
+            f"{week_start:%d.%m} haftası planınız güncellendi "
+            f"({changed_count} gün: " + ", ".join(changed_days) + ")."
+        )
+        tag = f"plan-update-{week_start.isoformat()}-{emp.id}-{int(timezone.now().timestamp())}"
         _schedule_user_push(
             emp,
             "Vardiya Planı Güncellendi",

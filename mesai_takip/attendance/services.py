@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
+from urllib.parse import urlparse
 
 try:
     from pywebpush import WebPushException, webpush
@@ -155,12 +156,19 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
 
     payload = json.dumps({"title": title, "body": body, "url": url})
     for sub in subscriptions:
+        subscription_info = sub.as_subscription_info()
+        endpoint = subscription_info.get("endpoint") or sub.endpoint or ""
+        parsed = urlparse(endpoint)
+        vapid_claims = {"sub": subject}
+        if parsed.scheme and parsed.netloc:
+            vapid_claims["aud"] = f"{parsed.scheme}://{parsed.netloc}"
+
         try:
             webpush(
-                subscription_info=sub.as_subscription_info(),
+                subscription_info=subscription_info,
                 data=payload,
                 vapid_private_key=private_key,
-                vapid_claims={"sub": subject},
+                vapid_claims=vapid_claims,
                 timeout=10,
             )
             logger.info("Web Push BAŞARILI -> user=%s sub_id=%s title=%s", sub.user.username, sub.id, title)
@@ -173,8 +181,7 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
             if status_code in (404, 410):
                 sub.delete()
             elif status_code in (401, 403):
-                logger.error("VAPID anahtar uyuşmazlığı! sub_id=%s siliniyor.", sub.id)
-                sub.delete()
+                logger.error("VAPID/yetki hatası (silinmedi) -> sub_id=%s status=%s", sub.id, status_code)
         except Exception as exc:
             logger.error("Web Push BEKLENMEYEN HATA -> sub_id=%s err=%s", sub.id, exc)
 

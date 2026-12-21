@@ -21,6 +21,8 @@ from django.views.decorators.http import require_POST
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+import logging
+logger = logging.getLogger(__name__)
 
 from . import services
 from .device_lock import reset_user_device_lock, verify_or_bind_device
@@ -92,7 +94,8 @@ SERVICE_WORKER_JS = """self.addEventListener("push", (event) => {
   let payload = {
     title: "Mesai Takip Bildirimi",
     body: "Yeni giriş/çıkış hareketi kaydedildi.",
-    url: "/"
+    url: "/",
+    tag: null
   };
 
   if (event.data) {
@@ -104,11 +107,13 @@ SERVICE_WORKER_JS = """self.addEventListener("push", (event) => {
     }
   }
 
+  const notifTag = payload.tag || ("panama-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7));
+
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
       data: { url: payload.url },
-      tag: "panama-shift-alert",
+      tag: notifTag,
       renotify: true
     })
   );
@@ -122,8 +127,7 @@ self.addEventListener("notificationclick", (event) => {
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ("focus" in client) {
-          client.navigate(targetUrl);
-          return client.focus();
+          return client.navigate(targetUrl).then((c) => (c ? c.focus() : client.focus()));
         }
       }
       if (clients.openWindow) {
@@ -870,12 +874,12 @@ def dashboard_view(request):
     now = timezone.now()
     try:
         services.dispatch_missing_checkout_reminders(now)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Eksik çıkış hatırlatma hatası (dashboard_view): %s", exc)
     try:
         services.dispatch_shift_start_reminders(now, lead_minutes=30)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Vardiya başlangıç hatırlatma hatası (dashboard_view): %s", exc)
 
     today = timezone.localtime(now).date()
     today_ctx = _today_logs_context(today)
@@ -2373,12 +2377,12 @@ def latest_notifications_api(request):
     now = timezone.now()
     try:
         services.dispatch_missing_checkout_reminders(now)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Eksik çıkış hatırlatma hatası (latest_notifications_api): %s", exc)
     try:
         services.dispatch_shift_start_reminders(now, lead_minutes=30)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Vardiya başlangıç hatırlatma hatası (latest_notifications_api): %s", exc)
     context = {"activity": services.activity_events(), **_today_logs_context(timezone.localdate(now))}
     return JsonResponse(
         {

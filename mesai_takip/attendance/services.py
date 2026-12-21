@@ -4,13 +4,13 @@ import logging
 import math
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
-from urllib.parse import urlparse
 
 try:
     from pywebpush import WebPushException, webpush
@@ -137,10 +137,10 @@ def check_out_message(log):
     return f"{display_name(log.user)} saat {hhmm} çıkış yaptı. Çalışılan süre: {worked}."
 
 
-def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
+def _send_push_to_subscriptions(subscriptions, title, body, url="/", ttl=3600, tag=None):
     if webpush is None:
         logger.error("Web Push HATASI: pywebpush kurulu değil!")
-        return
+        return 0
 
     public_key = getattr(settings, "VAPID_PUBLIC_KEY", "")
     private_key = getattr(settings, "VAPID_PRIVATE_KEY", "")
@@ -148,13 +148,18 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
 
     if not public_key or not private_key:
         logger.error("Web Push HATASI: VAPID anahtarları eksik!")
-        return
+        return 0
 
     if not subscriptions:
         logger.info("Web Push ATLANDI: Kayıtlı aktif abonelik yok (%s)", title)
-        return
+        return 0
 
-    payload = json.dumps({"title": title, "body": body, "url": url})
+    payload_dict = {"title": title, "body": body, "url": url}
+    if tag:
+        payload_dict["tag"] = tag
+    payload = json.dumps(payload_dict)
+
+    sent_count = 0
     for sub in subscriptions:
         subscription_info = sub.as_subscription_info()
         endpoint = subscription_info.get("endpoint") or sub.endpoint or ""
@@ -169,14 +174,16 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
                 data=payload,
                 vapid_private_key=private_key,
                 vapid_claims=vapid_claims,
+                ttl=ttl,
                 timeout=10,
             )
+            sent_count += 1
             logger.info("Web Push BAŞARILI -> user=%s sub_id=%s title=%s", sub.user.username, sub.id, title)
         except WebPushException as exc:
             status_code = getattr(getattr(exc, "response", None), "status_code", None)
             logger.warning(
                 "Web Push REDDEDİLDİ -> user=%s sub_id=%s status=%s err=%s",
-                sub.user.username, sub.id, status_code, exc
+                sub.user.username, sub.id, status_code, exc,
             )
             if status_code in (404, 410):
                 sub.delete()
@@ -185,37 +192,39 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
         except Exception as exc:
             logger.error("Web Push BEKLENMEYEN HATA -> sub_id=%s err=%s", sub.id, exc)
 
+    return sent_count
 
-def send_staff_push_notification(title, body, url="/"):
+
+def send_staff_push_notification(title, body, url="/", ttl=3600, tag=None):
     subs = list(PushSubscription.objects.filter(user__is_active=True, user__is_staff=True))
-    _send_push_to_subscriptions(subs, title, body, url=url)
+    return _send_push_to_subscriptions(subs, title, body, url=url, ttl=ttl, tag=tag)
 
 
-def send_user_push_notification(user, title, body, url="/"):
+def send_user_push_notification(user, title, body, url="/", ttl=3600, tag=None):
     subs = list(PushSubscription.objects.filter(user=user, user__is_active=True))
-    _send_push_to_subscriptions(subs, title, body, url=url)
+    return _send_push_to_subscriptions(subs, title, body, url=url, ttl=ttl, tag=tag)
 
 
-def send_employees_push_notification(title, body, url="/"):
+def send_employees_push_notification(title, body, url="/", ttl=3600, tag=None):
     subs = list(
         PushSubscription.objects.filter(
             user__is_active=True,
             user__is_staff=False,
         )
     )
-    _send_push_to_subscriptions(subs, title, body, url=url)
+    return _send_push_to_subscriptions(subs, title, body, url=url, ttl=ttl, tag=tag)
 
 
-def _schedule_employees_push(title, body, url="/"):
-    transaction.on_commit(lambda: send_employees_push_notification(title, body, url=url))
+def _schedule_employees_push(title, body, url="/", ttl=3600, tag=None):
+    transaction.on_commit(lambda: send_employees_push_notification(title, body, url=url, ttl=ttl, tag=tag))
 
 
-def _schedule_staff_push(title, body, url="/"):
-    transaction.on_commit(lambda: send_staff_push_notification(title, body, url=url))
+def _schedule_staff_push(title, body, url="/", ttl=3600, tag=None):
+    transaction.on_commit(lambda: send_staff_push_notification(title, body, url=url, ttl=ttl, tag=tag))
 
 
-def _schedule_user_push(user, title, body, url="/"):
-    transaction.on_commit(lambda: send_user_push_notification(user, title, body, url=url))
+def _schedule_user_push(user, title, body, url="/", ttl=3600, tag=None):
+    transaction.on_commit(lambda: send_user_push_notification(user, title, body, url=url, ttl=ttl, tag=tag))
 
 
 def record_check_in(user, *, at, shift, source, distance=0.0):
@@ -329,16 +338,26 @@ def dispatch_missing_checkout_reminders(now=None):
                 with transaction.atomic():
                     _, created = MissingCheckoutReminderLog.objects.get_or_create(attendance_log=log)
                     if created:
+                        logger.info(
+                            "Eksik çıkış hatırlatması tetiklendi -> user=%s log_id=%s date=%s",
+                            log.user.username,
+                            log.id,
+                            log.work_date,
+                        )
                         _schedule_staff_push(
                             "Gün Sonu Eksik Çıkış Hatırlatması",
                             missing_checkout_reminder_message(log),
                             url="/dashboard/",
+                            ttl=7200,
+                            tag=f"missing-out-staff-{log.id}",
                         )
                         _schedule_user_push(
                             log.user,
                             "Çıkış QR Hatırlatması",
                             f"{log.shift.name if log.shift else 'Vardiyanız'} sona erdi. Çıkış QR kodunu okutmayı unutmayın.",
                             url="/scan/",
+                            ttl=7200,
+                            tag=f"missing-out-user-{log.id}",
                         )
             except IntegrityError:
                 created = False
@@ -370,26 +389,40 @@ def dispatch_shift_start_reminders(now=None, lead_minutes=30):
                 continue
             shift_start = timezone.make_aware(datetime.combine(today, plan.shift.start_time), tz)
             diff_minutes = (shift_start - local_now).total_seconds() / 60.0
-            if 0 < diff_minutes <= lead_minutes:
-                if not AttendanceLog.objects.filter(user=plan.user, work_date=today).exists():
-                    _, created = EmployeeReminderLog.objects.get_or_create(
-                        user=plan.user,
-                        work_date=today,
-                        kind="shift_before_30m",
-                    )
-                    if created:
-                        logger.info(
-                            "Vardiya hatırlatması tetiklendi -> user=%s shift=%s diff=%.1f dk",
-                            plan.user.username,
-                            plan.shift.name,
-                            diff_minutes,
-                        )
-                        _schedule_user_push(
-                            plan.user,
-                            "Vardiya Hatırlatması",
-                            f"{plan.shift.name} vardiyanız {plan.shift.start_time:%H:%M} saatinde başlıyor.",
-                            url="/scan/",
-                        )
+            if not (0 < diff_minutes <= lead_minutes):
+                continue
+            if AttendanceLog.objects.filter(user=plan.user, work_date=today).exists():
+                continue
+
+            reminder_kind = f"shift_before_30m:{plan.shift.start_time:%H%M}"
+            if EmployeeReminderLog.objects.filter(
+                user=plan.user,
+                work_date=today,
+                kind=reminder_kind,
+            ).exists():
+                continue
+
+            logger.info(
+                "Vardiya hatırlatması tetiklendi -> user=%s shift=%s kind=%s diff=%.1f dk",
+                plan.user.username,
+                plan.shift.name,
+                reminder_kind,
+                diff_minutes,
+            )
+            sent = send_user_push_notification(
+                plan.user,
+                "Vardiya Hatırlatması",
+                f"{plan.shift.name} vardiyanız {plan.shift.start_time:%H:%M} saatinde başlıyor.",
+                url="/scan/",
+                ttl=1800,
+                tag=f"shift-start-{today.isoformat()}-{plan.user_id}-{plan.shift.start_time:%H%M}",
+            )
+            if sent > 0:
+                EmployeeReminderLog.objects.get_or_create(
+                    user=plan.user,
+                    work_date=today,
+                    kind=reminder_kind,
+                )
         except Exception as exc:
             logger.warning("Vardiya başlangıç hatırlatması atlandı (plan_id=%s): %s", getattr(plan, "id", None), exc)
 
@@ -509,6 +542,7 @@ def missing_checkouts(user, now=None, days=7):
     logs = AttendanceLog.objects.filter(user=user, check_out_at__isnull=True, work_date__gte=since).select_related("shift")
     return [log for log in logs if attendance_state(log, now) == STATE_MISSING_OUT]
 
+
 EARLY_MISMATCH_THRESHOLD = timedelta(minutes=90)
 SUGGEST_SHIFT_MAX_GAP_MINUTES = 120
 
@@ -544,6 +578,7 @@ def is_wrong_shift_check_in(local_dt, planned_sh):
         local_dt.tzinfo,
     )
     return local_dt < (shift_start - EARLY_MISMATCH_THRESHOLD)
+
 
 def scan_attendance(user, *, qr_token, latitude, longitude, accuracy, at=None, confirm_shift_change=False):
     workplace = get_workplace()

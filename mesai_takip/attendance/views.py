@@ -880,6 +880,14 @@ def dashboard_view(request):
         services.dispatch_shift_start_reminders(now, lead_minutes=30)
     except Exception as exc:
         logger.warning("Vardiya başlangıç hatırlatma hatası (dashboard_view): %s", exc)
+    try:
+        services.dispatch_shift_end_reminders(now, lead_minutes=30)
+    except Exception as exc:
+        logger.warning("Vardiya bitiş hatırlatma hatası (dashboard_view): %s", exc)
+    try:
+        services.dispatch_no_show_alerts(now)
+    except Exception as exc:
+        logger.warning("Vardiyada değil uyarı hatası (dashboard_view): %s", exc)
 
     today = timezone.localtime(now).date()
     today_ctx = _today_logs_context(today)
@@ -2383,6 +2391,14 @@ def latest_notifications_api(request):
         services.dispatch_shift_start_reminders(now, lead_minutes=30)
     except Exception as exc:
         logger.warning("Vardiya başlangıç hatırlatma hatası (latest_notifications_api): %s", exc)
+    try:
+        services.dispatch_shift_end_reminders(now, lead_minutes=30)
+    except Exception as exc:
+        logger.warning("Vardiya bitiş hatırlatma hatası (latest_notifications_api): %s", exc)
+    try:
+        services.dispatch_no_show_alerts(now)
+    except Exception as exc:
+        logger.warning("Vardiyada değil uyarı hatası (latest_notifications_api): %s", exc)
     context = {"activity": services.activity_events(), **_today_logs_context(timezone.localdate(now))}
     return JsonResponse(
         {
@@ -2391,7 +2407,6 @@ def latest_notifications_api(request):
             "today_html": render_to_string("attendance/_today_logs.html", context, request=request),
         }
     )
-
 
 @staff_required
 def checklist_manage(request):

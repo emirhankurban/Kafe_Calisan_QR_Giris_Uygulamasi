@@ -502,6 +502,73 @@ def dispatch_no_show_alerts(now=None, max_delay_hours=4):
 
     return sent_total
 
+def dispatch_shift_end_reminders(now=None, lead_minutes=30):
+    """Vardiya bitişine kalan süre lead_minutes içindeyse henüz çıkmamış çalışana bildirim gönderir."""
+    now = now or timezone.now()
+    tz = timezone.get_current_timezone()
+    local_now = timezone.localtime(now, tz)
+    today = local_now.date()
+    since_date = today - timedelta(days=1)
+
+    open_logs = (
+        AttendanceLog.objects.filter(
+            check_out_at__isnull=True,
+            work_date__gte=since_date,
+            work_date__lte=today,
+            shift__isnull=False,
+        )
+        .select_related("user", "shift")
+        .order_by("work_date", "check_in_at")
+    )
+
+    sent_total = 0
+    for log in open_logs:
+        try:
+            if not log.user or not log.user.is_active or log.user.is_staff:
+                continue
+            end_dt = shift_end_datetime(log)
+            if end_dt is None:
+                continue
+
+            diff_minutes = (end_dt - local_now).total_seconds() / 60.0
+            if not (0 < diff_minutes <= lead_minutes):
+                continue
+
+            reminder_kind = f"shift_end_before_30m:{end_dt:%Y%m%d%H%M}"
+            if EmployeeReminderLog.objects.filter(
+                user=log.user,
+                work_date=log.work_date,
+                kind=reminder_kind,
+            ).exists():
+                continue
+
+            logger.info(
+                "Vardiya bitiş hatırlatması tetiklendi -> user=%s log_id=%s shift=%s diff=%.1f dk",
+                log.user.username,
+                log.id,
+                log.shift.name,
+                diff_minutes,
+            )
+            sent = send_user_push_notification(
+                log.user,
+                "Vardiya Bitiş Hatırlatması",
+                f"Mesainiz dolmak üzere ({end_dt:%H:%M}), çıkarken QR okutmayı unutmayınız.",
+                url="/scan/",
+                ttl=1800,
+                tag=f"shift-end-{log.id}-{end_dt:%Y%m%d%H%M}",
+            )
+            if sent > 0:
+                EmployeeReminderLog.objects.get_or_create(
+                    user=log.user,
+                    work_date=log.work_date,
+                    kind=reminder_kind,
+                )
+                sent_total += 1
+        except Exception as exc:
+            logger.warning("Vardiya bitiş hatırlatması atlandı (log_id=%s): %s", getattr(log, "id", None), exc)
+
+    return sent_total
+
 def open_night_log(user, at):
     yesterday = timezone.localtime(at).date() - timedelta(days=1)
     log = (

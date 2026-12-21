@@ -378,6 +378,12 @@ def dispatch_shift_start_reminders(now=None, lead_minutes=30):
                         kind="shift_before_30m",
                     )
                     if created:
+                        logger.info(
+                            "Vardiya hatırlatması tetiklendi -> user=%s shift=%s diff=%.1f dk",
+                            plan.user.username,
+                            plan.shift.name,
+                            diff_minutes,
+                        )
                         _schedule_user_push(
                             plan.user,
                             "Vardiya Hatırlatması",

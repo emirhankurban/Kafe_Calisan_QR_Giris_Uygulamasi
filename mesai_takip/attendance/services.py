@@ -138,6 +138,7 @@ def check_out_message(log):
 
 def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
     if webpush is None:
+        logger.error("Web Push HATASI: pywebpush kurulu değil!")
         return
 
     public_key = getattr(settings, "VAPID_PUBLIC_KEY", "")
@@ -145,6 +146,11 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
     subject = getattr(settings, "VAPID_ADMIN_EMAIL", "mailto:emirhan.kurban@outlook.com")
 
     if not public_key or not private_key:
+        logger.error("Web Push HATASI: VAPID anahtarları eksik!")
+        return
+
+    if not subscriptions:
+        logger.info("Web Push ATLANDI: Kayıtlı aktif abonelik yok (%s)", title)
         return
 
     payload = json.dumps({"title": title, "body": body, "url": url})
@@ -155,15 +161,22 @@ def _send_push_to_subscriptions(subscriptions, title, body, url="/"):
                 data=payload,
                 vapid_private_key=private_key,
                 vapid_claims={"sub": subject},
+                timeout=10,
             )
+            logger.info("Web Push BAŞARILI -> user=%s sub_id=%s title=%s", sub.user.username, sub.id, title)
         except WebPushException as exc:
             status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            logger.warning(
+                "Web Push REDDEDİLDİ -> user=%s sub_id=%s status=%s err=%s",
+                sub.user.username, sub.id, status_code, exc
+            )
             if status_code in (404, 410):
                 sub.delete()
-            else:
-                logger.warning("Web Push gönderilemedi (id=%s): %s", sub.id, exc)
+            elif status_code in (401, 403):
+                logger.error("VAPID anahtar uyuşmazlığı! sub_id=%s siliniyor.", sub.id)
+                sub.delete()
         except Exception as exc:
-            logger.warning("Web Push beklenmeyen hata (id=%s): %s", sub.id, exc)
+            logger.error("Web Push BEKLENMEYEN HATA -> sub_id=%s err=%s", sub.id, exc)
 
 
 def send_staff_push_notification(title, body, url="/"):

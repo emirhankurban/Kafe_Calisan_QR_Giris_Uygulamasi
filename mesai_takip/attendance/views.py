@@ -267,6 +267,7 @@ def scan_page_view(request):
         },
     )
 
+
 @employee_api_required
 @require_POST
 def check_in_api(request):
@@ -888,6 +889,10 @@ def dashboard_view(request):
         services.dispatch_no_show_alerts(now)
     except Exception as exc:
         logger.warning("Vardiyada değil uyarı hatası (dashboard_view): %s", exc)
+    try:
+        services.dispatch_unplanned_shift_alerts(now, lookahead_days=2)
+    except Exception as exc:
+        logger.warning("Planlanmamış vardiya uyarı hatası (dashboard_view): %s", exc)
 
     today = timezone.localtime(now).date()
     today_ctx = _today_logs_context(today)
@@ -1206,9 +1211,25 @@ def dashboard_save_plan(request):
         success = "4 haftalık vardiya planı kaydedildi."
         target = _plan_url(1)
 
+    target_week_starts = [blk["week_start"] for blk in blocks]
+    before_by_week = {
+        ws: {
+            (p.user_id, p.day_of_week): p.shift_id
+            for p in WeeklyShiftPlan.objects.filter(week_start=ws, user__in=employees)
+        }
+        for ws in target_week_starts
+    }
+
     with transaction.atomic():
         for blk in blocks:
             save_week_days(blk["week_start"], blk["days"], employees, request.POST, today, valid_shift_ids)
+            services.notify_weekly_plan_changes(
+                blk["week_start"],
+                before_by_week[blk["week_start"]],
+                employees,
+                actor=request.user,
+            )
+
     messages.success(request, success)
     return redirect(target)
 
@@ -1404,6 +1425,7 @@ def dashboard_delete_mismatch_log(request):
     log.delete()
     messages.success(request, f"{name} için hatalı giriş kaydı silindi.")
     return redirect("dashboard")
+
 
 def _resolve_payroll_month(request, employees):
     today = timezone.localdate()
@@ -2399,6 +2421,10 @@ def latest_notifications_api(request):
         services.dispatch_no_show_alerts(now)
     except Exception as exc:
         logger.warning("Vardiyada değil uyarı hatası (latest_notifications_api): %s", exc)
+    try:
+        services.dispatch_unplanned_shift_alerts(now, lookahead_days=2)
+    except Exception as exc:
+        logger.warning("Planlanmamış vardiya uyarı hatası (latest_notifications_api): %s", exc)
     context = {"activity": services.activity_events(), **_today_logs_context(timezone.localdate(now))}
     return JsonResponse(
         {
@@ -2407,6 +2433,7 @@ def latest_notifications_api(request):
             "today_html": render_to_string("attendance/_today_logs.html", context, request=request),
         }
     )
+
 
 @staff_required
 def checklist_manage(request):

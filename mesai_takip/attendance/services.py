@@ -34,6 +34,7 @@ from .models import (
     ShiftSwapRequest,
     WeeklyShiftPlan,
     WorkplaceSetting,
+    Shift,
 )
 from .permissions import SCREEN_GROUP
 from .qr_utils import verify_qr_payload
@@ -568,6 +569,102 @@ def dispatch_shift_end_reminders(now=None, lead_minutes=30):
             logger.warning("Vardiya bitiş hatırlatması atlandı (log_id=%s): %s", getattr(log, "id", None), exc)
 
     return sent_total
+
+def dispatch_unplanned_shift_alerts(now=None, lookahead_days=2):
+    """Önümüzdeki günlerde planlanmamış vardiya günü varsa yöneticilere günde 1 kez bildirim atar."""
+    now = now or timezone.now()
+    tz = timezone.get_current_timezone()
+    local_now = timezone.localtime(now, tz)
+    today = local_now.date()
+
+    missing_days = unplanned_days(today, days=lookahead_days)
+    if not missing_days:
+        return 0
+
+    reminder_kind = f"unplanned_days_staff:{lookahead_days}d"
+    if EmployeeReminderLog.objects.filter(
+        user__isnull=True,
+        work_date=today,
+        kind=reminder_kind,
+    ).exists():
+        # Bazı kurulumlarda log user zorunlu olabilir; staff kullanıcı üzerinden kontrol edelim
+        pass
+
+    staff_users = list(
+        get_user_model().objects.filter(is_active=True, is_staff=True).order_by("id")
+    )
+    if not staff_users:
+        return 0
+
+    anchor_staff = staff_users[0]
+    if EmployeeReminderLog.objects.filter(
+        user=anchor_staff,
+        work_date=today,
+        kind=reminder_kind,
+    ).exists():
+        return 0
+
+    formatted_days = ", ".join(d.strftime("%d.%m (%a)") for d in missing_days[:4])
+    extra = f" (+{len(missing_days) - 4} gün)" if len(missing_days) > 4 else ""
+    body = f"Önümüzdeki {lookahead_days} günde planlanmamış vardiya var: {formatted_days}{extra}."
+
+    logger.info("Planlanmamış vardiya uyarısı tetiklendi -> days=%s", [d.isoformat() for d in missing_days])
+    sent = send_staff_push_notification(
+        "Planlanmamış Vardiya Uyarısı",
+        body,
+        url="/dashboard/plan/",
+        ttl=7200,
+        tag=f"unplanned-shift-{today.isoformat()}",
+    )
+    if sent > 0:
+        EmployeeReminderLog.objects.get_or_create(
+            user=anchor_staff,
+            work_date=today,
+            kind=reminder_kind,
+        )
+        return 1
+    return 0
+
+
+def notify_weekly_plan_changes(week_start, before_plans, employees, actor=None):
+    """Kaydedilen haftada vardiyası değişen çalışanlara özet push bildirimi gönderir."""
+    if not employees:
+        return 0
+
+    after_plans = {
+        (p.user_id, p.day_of_week): p.shift_id
+        for p in WeeklyShiftPlan.objects.filter(week_start=week_start, user__in=employees)
+    }
+
+    day_short = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
+    shift_names = {s.id: s.name for s in Shift.objects.all()}
+    notified_count = 0
+
+    for emp in employees:
+        changed_days = []
+        for dow in range(7):
+            old_sid = before_plans.get((emp.id, dow))
+            new_sid = after_plans.get((emp.id, dow))
+            if old_sid != new_sid:
+                new_label = shift_names.get(new_sid, DAY_OFF_LABEL)
+                changed_days.append(f"{day_short[dow]}: {new_label}")
+
+        if not changed_days:
+            continue
+
+        body = f"{week_start:%d.%m} haftası planınız güncellendi (" + ", ".join(changed_days) + ")."
+        tag = f"plan-update-{week_start.isoformat()}-{emp.id}"
+        _schedule_user_push(
+            emp,
+            "Vardiya Planı Güncellendi",
+            body[:220],
+            url="/plan/",
+            ttl=7200,
+            tag=tag,
+        )
+        notified_count += 1
+
+    return notified_count
 
 def open_night_log(user, at):
     yesterday = timezone.localtime(at).date() - timedelta(days=1)

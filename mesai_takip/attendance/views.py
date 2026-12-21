@@ -260,7 +260,6 @@ def scan_page_view(request):
         },
     )
 
-
 @employee_api_required
 @require_POST
 def check_in_api(request):
@@ -276,6 +275,7 @@ def check_in_api(request):
         return JsonResponse({"ok": False, "error": "Geçersiz veri formatı."}, status=400)
 
     qr_token = data.get("qr_token") if isinstance(data.get("qr_token"), str) else ""
+    confirm_shift_change = bool(data.get("confirm_shift_change"))
     try:
         action, _, message = services.scan_attendance(
             request.user,
@@ -283,9 +283,14 @@ def check_in_api(request):
             latitude=parse_number(data.get("latitude"), -90, 90),
             longitude=parse_number(data.get("longitude"), -180, 180),
             accuracy=parse_number(data.get("accuracy"), 0, 10_000_000),
+            confirm_shift_change=confirm_shift_change,
         )
     except AttendanceError as exc:
         return JsonResponse({"ok": False, "error": exc.message}, status=400)
+
+    if action == "confirm_shift_change":
+        return JsonResponse({"ok": False, "needs_confirmation": True, "message": message}, status=200)
+
     return JsonResponse({"ok": True, "action": action, "message": message})
 
 
@@ -904,12 +909,19 @@ def dashboard_view(request):
         .select_related("created_by")[:8]
     )
 
+    mismatch_logs = list(
+        AttendanceLog.objects.filter(shift_mismatch=True)
+        .select_related("user", "shift", "suggested_shift")
+        .order_by("-check_in_at")
+    )
+
     return render(
         request,
         "attendance/dashboard.html",
         {
             "today": today,
             **today_ctx,
+            "mismatch_logs": mismatch_logs,
             "open_logs": [
                 log for log in open_logs
                 if log.work_date < today and log.state == services.STATE_MISSING_OUT
@@ -962,6 +974,11 @@ def dashboard_announcement_create(request):
         if request.POST.get("auto_expire_3d") == "on":
             ann.expires_on = timezone.localdate() + timedelta(days=3)
         ann.save()
+        services.send_employees_push_notification(
+            f"Yeni Duyuru: {ann.title}",
+            (ann.message or ann.content or "Duyuru panosunu kontrol edin.")[:120],
+            url="/",
+        )
         messages.success(request, f"'{ann.title}' duyurusu yayınlandı.")
     else:
         messages.error(request, f"Duyuru eklenemedi: {first_error(form)}")
@@ -1318,7 +1335,37 @@ def dashboard_remove_log(request):
     return redirect("dashboard")
 
 
-# --- 6. Saatlik Ücret / Prim & Avans Hakediş Modülü ---
+@staff_required
+@require_POST
+def dashboard_change_log_shift(request):
+    log_id = _int_or_none(request.POST.get("log_id"))
+    log = get_object_or_404(AttendanceLog, id=log_id)
+    new_shift = log.suggested_shift
+    if not new_shift:
+        messages.error(request, "Bu kayıt için önerilen vardiya bulunamadı.")
+        return redirect("dashboard")
+
+    local_in = timezone.localtime(log.check_in_at)
+    status, late_minutes = services.compute_punctuality(local_in, new_shift)
+    log.shift = new_shift
+    log.status = status
+    log.late_minutes = late_minutes
+    log.shift_mismatch = False
+    log.suggested_shift = None
+    log.save(update_fields=["shift", "status", "late_minutes", "shift_mismatch", "suggested_shift"])
+    messages.success(request, f"{display_name(log.user)} vardiyası '{new_shift.name}' olarak güncellendi.")
+    return redirect("dashboard")
+
+
+@staff_required
+@require_POST
+def dashboard_delete_mismatch_log(request):
+    log_id = _int_or_none(request.POST.get("log_id"))
+    log = get_object_or_404(AttendanceLog, id=log_id)
+    name = display_name(log.user)
+    log.delete()
+    messages.success(request, f"{name} için hatalı giriş kaydı silindi.")
+    return redirect("dashboard")
 
 def _resolve_payroll_month(request, employees):
     today = timezone.localdate()

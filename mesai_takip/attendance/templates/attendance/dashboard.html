@@ -905,6 +905,52 @@
     </div>
   </header>
 
+  {% if mismatch_logs %}
+    <section class="panama-panel panama-missing-panel" aria-labelledby="mismatch-logs-title">
+      <div class="panama-panel-head">
+        <h2 id="mismatch-logs-title">Olası Vardiya Değişikliği ({{ mismatch_logs|length }})</h2>
+        <span class="small muted">Planlanan vardiyadan erken giriş yapıldı</span>
+      </div>
+      <div class="panama-panel-body">
+        <ul class="rows rows-log">
+          {% for log in mismatch_logs %}
+            <li>
+              <div>
+                <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
+                <p class="row-meta">
+                  {{ log.work_date|date:"d.m.Y" }} · Tanımlı: <strong>{{ log.shift.name|default:"Vardiya yok" }}</strong> · Giriş: <strong>{{ log.check_in_at|time:"H:i" }}</strong>
+                </p>
+                {% if log.suggested_shift %}
+                  <p class="row-meta" style="color:#004c2b; font-weight:600;">
+                    Tespit edilen vardiya: {{ log.suggested_shift.name }} ({{ log.suggested_shift.start_time|time:"H:i" }}–{{ log.suggested_shift.end_time|time:"H:i" }})
+                  </p>
+                {% else %}
+                  <p class="row-meta" style="color:#b91c1c; font-weight:600;">
+                    Geldiği saatte kayıtlı herhangi bir vardiya yok.
+                  </p>
+                {% endif %}
+              </div>
+              <div class="row-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+                {% if log.suggested_shift %}
+                  <form method="post" action="{% url 'dashboard_change_log_shift' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="log_id" value="{{ log.id }}">
+                    <button type="submit" class="panama-btn panama-btn-primary">Vardiyayı Değiştir</button>
+                  </form>
+                {% endif %}
+                <form method="post" action="{% url 'dashboard_delete_mismatch_log' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="log_id" value="{{ log.id }}">
+                  <button type="submit" class="panama-btn panama-btn-ghost" data-busy-text="Siliniyor…">Giriş Kaydını Sil</button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+
   {% if open_logs %}
     <section class="panama-panel panama-missing-panel" aria-labelledby="open-logs-title">
       <div class="panama-panel-head">

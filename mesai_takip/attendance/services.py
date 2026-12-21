@@ -189,6 +189,20 @@ def send_user_push_notification(user, title, body, url="/"):
     _send_push_to_subscriptions(subs, title, body, url=url)
 
 
+def send_employees_push_notification(title, body, url="/"):
+    subs = list(
+        PushSubscription.objects.filter(
+            user__is_active=True,
+            user__is_staff=False,
+        )
+    )
+    _send_push_to_subscriptions(subs, title, body, url=url)
+
+
+def _schedule_employees_push(title, body, url="/"):
+    transaction.on_commit(lambda: send_employees_push_notification(title, body, url=url))
+
+
 def _schedule_staff_push(title, body, url="/"):
     transaction.on_commit(lambda: send_staff_push_notification(title, body, url=url))
 
@@ -481,8 +495,43 @@ def missing_checkouts(user, now=None, days=7):
     logs = AttendanceLog.objects.filter(user=user, check_out_at__isnull=True, work_date__gte=since).select_related("shift")
     return [log for log in logs if attendance_state(log, now) == STATE_MISSING_OUT]
 
+EARLY_MISMATCH_THRESHOLD = timedelta(minutes=90)
+SUGGEST_SHIFT_MAX_GAP_MINUTES = 120
 
-def scan_attendance(user, *, qr_token, latitude, longitude, accuracy, at=None):
+
+def _minutes_diff_circular(t1, t2):
+    m1 = t1.hour * 60 + t1.minute
+    m2 = t2.hour * 60 + t2.minute
+    diff = abs(m1 - m2)
+    return min(diff, 1440 - diff)
+
+
+def guess_shift_for_time(local_dt, exclude_shift=None):
+    from .models import Shift
+
+    current_time = local_dt.time()
+    best_shift = None
+    best_diff = None
+    for sh in Shift.objects.all():
+        if exclude_shift and sh.id == exclude_shift.id:
+            continue
+        diff = _minutes_diff_circular(current_time, sh.start_time)
+        if diff <= SUGGEST_SHIFT_MAX_GAP_MINUTES and (best_diff is None or diff < best_diff):
+            best_diff = diff
+            best_shift = sh
+    return best_shift
+
+
+def is_wrong_shift_check_in(local_dt, planned_sh):
+    if not planned_sh:
+        return False
+    shift_start = timezone.make_aware(
+        datetime.combine(local_dt.date(), planned_sh.start_time),
+        local_dt.tzinfo,
+    )
+    return local_dt < (shift_start - EARLY_MISMATCH_THRESHOLD)
+
+def scan_attendance(user, *, qr_token, latitude, longitude, accuracy, at=None, confirm_shift_change=False):
     workplace = get_workplace()
     at = at or timezone.now()
 
@@ -499,7 +548,27 @@ def scan_attendance(user, *, qr_token, latitude, longitude, accuracy, at=None):
         record_check_out(log, at=at)
         return ACTION_CHECK_OUT, log, check_out_message(log)
 
-    shift = planned_shift(user, timezone.localtime(at).date())
+    local_now = timezone.localtime(at)
+    shift = planned_shift(user, local_now.date())
+
+    if shift and is_wrong_shift_check_in(local_now, shift):
+        if not confirm_shift_change:
+            return "confirm_shift_change", None, (
+                f"Vardiyanız {shift.name} ({shift.start_time:%H:%M}–{shift.end_time:%H:%M}) "
+                f"olarak tanımlanmış. Doğru vardiyaya geldiğinize emin misiniz?"
+            )
+        suggested = guess_shift_for_time(local_now, exclude_shift=shift)
+        log = record_check_in(user, at=at, shift=shift, source=SOURCE_QR, distance=distance)
+        log.shift_mismatch = True
+        log.suggested_shift = suggested
+        log.save(update_fields=["shift_mismatch", "suggested_shift"])
+        _schedule_staff_push(
+            "Yanlış Vardiya Girişi",
+            f"{display_name(user)} yanlış vardiya girişi yapıldı (Tanımlı: {shift.name}, Giriş: {local_now:%H:%M}).",
+            url="/dashboard/",
+        )
+        return ACTION_CHECK_IN, log, "Girişiniz kaydedildi. Olası vardiya değişikliği yöneticiye bildirildi."
+
     log = record_check_in(user, at=at, shift=shift, source=SOURCE_QR, distance=distance)
     return ACTION_CHECK_IN, log, check_in_message(log)
 

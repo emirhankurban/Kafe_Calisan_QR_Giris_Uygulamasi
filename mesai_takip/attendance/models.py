@@ -77,6 +77,16 @@ class AttendanceLog(models.Model):
     distance_meters = models.FloatField("Mesafe (m)", default=0)
     source = models.CharField("Kaynak", max_length=10, choices=SOURCE_CHOICES, default=SOURCE_QR)
 
+    shift_mismatch = models.BooleanField("Olası Vardiya Değişikliği", default=False)
+    suggested_shift = models.ForeignKey(
+        Shift,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="suggested_logs",
+        verbose_name="Önerilen Vardiya",
+    )
+
     class Meta:
         ordering = ["-check_in_at"]
         unique_together = ("user", "work_date")

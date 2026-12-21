@@ -126,6 +126,44 @@
       resultEl.append(p);
     }
 
+    function showShiftConfirm(message, qrText, coords) {
+      resultEl.replaceChildren();
+      const box = document.createElement("div");
+      box.className = "notice notice-warning";
+      box.setAttribute("role", "alert");
+      box.style.display = "flex";
+      box.style.flexDirection = "column";
+      box.style.gap = "10px";
+
+      const p = document.createElement("p");
+      p.style.margin = "0";
+      p.textContent = message;
+      box.append(p);
+
+      const btnRow = document.createElement("div");
+      btnRow.style.display = "grid";
+      btnRow.style.gridTemplateColumns = "1fr 1fr";
+      btnRow.style.gap = "8px";
+
+      const yesBtn = document.createElement("button");
+      yesBtn.type = "button";
+      yesBtn.className = "btn";
+      yesBtn.textContent = "Evet, vardiyam değişti";
+      yesBtn.addEventListener("click", () => sendScan(qrText, coords, true));
+
+      const noBtn = document.createElement("button");
+      noBtn.type = "button";
+      noBtn.className = "btn btn-secondary";
+      noBtn.textContent = "Hayır, çıkış";
+      noBtn.addEventListener("click", () => {
+        window.location.href = "{% url 'profile' %}";
+      });
+
+      btnRow.append(yesBtn, noBtn);
+      box.append(btnRow);
+      resultEl.append(box);
+    }
+
     if ("geolocation" in navigator) {
       navigator.geolocation.watchPosition(
         (p) => {
@@ -144,12 +182,7 @@
       locationEl.textContent = "Bu tarayıcı konum bilgisi vermiyor. Başka bir tarayıcı deneyin.";
     }
 
-    async function onDecode(text) {
-      if (busy) return;
-      if (!position) {
-        showResult("Konum henüz hazır değil. Birkaç saniye bekleyip tekrar okutun.", "warning");
-        return;
-      }
+    async function sendScan(text, coords, confirmShiftChange) {
       busy = true;
       showResult("Gönderiliyor…", "info");
       try {
@@ -161,9 +194,10 @@
           },
           body: JSON.stringify({
             qr_token: text,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            accuracy: coords.accuracy,
+            confirm_shift_change: confirmShiftChange,
           }),
         });
         let data = null;
@@ -171,6 +205,14 @@
           data = await res.json();
         } catch (e) {
           data = null;
+        }
+        if (data && data.needs_confirmation) {
+          if (scanner) await scanner.stop().catch(() => {});
+          cameraEl.hidden = true;
+          startBtn.hidden = true;
+          showShiftConfirm(data.message, text, coords);
+          busy = false;
+          return;
         }
         if (res.ok && data && data.ok) {
           showResult(data.message, "success");
@@ -189,6 +231,15 @@
       setTimeout(() => {
         busy = false;
       }, 3000);
+    }
+
+    async function onDecode(text) {
+      if (busy) return;
+      if (!position) {
+        showResult("Konum henüz hazır değil. Birkaç saniye bekleyip tekrar okutun.", "warning");
+        return;
+      }
+      await sendScan(text, position.coords, false);
     }
 
     if (startBtn && !startBtn.disabled) {

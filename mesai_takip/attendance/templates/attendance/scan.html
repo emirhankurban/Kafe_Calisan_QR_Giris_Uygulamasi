@@ -182,6 +182,17 @@
       locationEl.textContent = "Bu tarayıcı konum bilgisi vermiyor. Başka bir tarayıcı deneyin.";
     }
 
+    async function stopScannerSafely() {
+      if (!scanner) return;
+      try {
+        if (scanner.isScanning) {
+          await scanner.stop();
+        }
+      } catch (e) {
+        // Kamera zaten durdurulmuş olabilir, yoksay
+      }
+    }
+
     async function sendScan(text, coords, confirmShiftChange) {
       busy = true;
       showResult("Gönderiliyor…", "info");
@@ -207,7 +218,7 @@
           data = null;
         }
         if (data && data.needs_confirmation) {
-          if (scanner) await scanner.stop().catch(() => {});
+          await stopScannerSafely();
           cameraEl.hidden = true;
           startBtn.hidden = true;
           showShiftConfirm(data.message, text, coords);
@@ -216,11 +227,11 @@
         }
         if (res.ok && data && data.ok) {
           showResult(data.message, "success");
-          if (scanner) await scanner.stop().catch(() => {});
+          await stopScannerSafely();
           cameraEl.hidden = true;
           startBtn.hidden = true;
           setTimeout(() => {
-            window.location.reload();
+            window.location.href = "{% url 'profile' %}";
           }, 900);
           return;
         }

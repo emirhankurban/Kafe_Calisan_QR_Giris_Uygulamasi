@@ -428,7 +428,7 @@ def pending_action(user, at=None):
     return ACTION_NO_SHIFT, None
 
 
-MAX_ACCURACY_METERS = 1000
+MAX_ACCURACY_METERS = 150
 UNCLEAR_LOCATION_MESSAGE = "Konumunuz net değil, birkaç saniye bekleyip tekrar deneyin."
 
 
@@ -438,7 +438,8 @@ def check_location(workplace, latitude, longitude, accuracy):
     if accuracy is None or accuracy > MAX_ACCURACY_METERS:
         raise AttendanceError(UNCLEAR_LOCATION_MESSAGE)
     distance = haversine_meters(latitude, longitude, workplace.latitude, workplace.longitude)
-    if distance - accuracy > workplace.allowed_radius_meters:
+    effective_accuracy = min(accuracy, 50)
+    if distance - effective_accuracy > workplace.allowed_radius_meters:
         raise AttendanceError(f"İş yeri dışındasınız ({int(distance)} m).")
     return distance
 

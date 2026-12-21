@@ -905,7 +905,7 @@
     </div>
   </header>
 
-  {% if mismatch_logs %}
+{% if mismatch_logs %}
     <section class="panama-panel panama-missing-panel" aria-labelledby="mismatch-logs-title">
       <div class="panama-panel-head">
         <h2 id="mismatch-logs-title">Olası Vardiya Değişikliği ({{ mismatch_logs|length }})</h2>
@@ -918,11 +918,11 @@
               <div>
                 <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
                 <p class="row-meta">
-                  {{ log.work_date|date:"d.m.Y" }} · Tanımlı: <strong>{{ log.shift.name|default:"Vardiya yok" }}</strong> · Giriş: <strong>{{ log.check_in_at|time:"H:i" }}</strong>
+                  {{ log.work_date|date:"d.m.Y" }} · Tanımlanan: <strong>{{ log.shift.name|default:"Vardiya yok" }}</strong> · Giriş: <strong>{{ log.check_in_at|time:"H:i" }}</strong>
                 </p>
                 {% if log.suggested_shift %}
                   <p class="row-meta" style="color:#004c2b; font-weight:600;">
-                    Tespit edilen vardiya: {{ log.suggested_shift.name }} ({{ log.suggested_shift.start_time|time:"H:i" }}–{{ log.suggested_shift.end_time|time:"H:i" }})
+                    Olası vardiya önerisi: {{ log.suggested_shift.name }} ({{ log.suggested_shift.start_time|time:"H:i" }}–{{ log.suggested_shift.end_time|time:"H:i" }})
                   </p>
                 {% else %}
                   <p class="row-meta" style="color:#b91c1c; font-weight:600;">
@@ -930,18 +930,18 @@
                   </p>
                 {% endif %}
               </div>
-              <div class="row-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+              <div class="row-actions" style="display:flex; flex-direction:column; gap:8px; width:100%;">
                 {% if log.suggested_shift %}
-                  <form method="post" action="{% url 'dashboard_change_log_shift' %}">
+                  <form method="post" action="{% url 'dashboard_change_log_shift' %}" style="width:100%; margin:0;">
                     {% csrf_token %}
                     <input type="hidden" name="log_id" value="{{ log.id }}">
-                    <button type="submit" class="panama-btn panama-btn-primary">Vardiyayı Değiştir</button>
+                    <button type="submit" class="btn btn-secondary" style="width:100%;">Vardiyayı Değiştir</button>
                   </form>
                 {% endif %}
-                <form method="post" action="{% url 'dashboard_delete_mismatch_log' %}">
+                <form method="post" action="{% url 'dashboard_delete_mismatch_log' %}" style="width:100%; margin:0;">
                   {% csrf_token %}
                   <input type="hidden" name="log_id" value="{{ log.id }}">
-                  <button type="submit" class="panama-btn panama-btn-ghost" data-busy-text="Siliniyor…">Giriş Kaydını Sil</button>
+                  <button type="submit" class="btn btn-danger" style="width:100%;" data-busy-text="Siliniyor…">Giriş Kaydını Sil</button>
                 </form>
               </div>
             </li>
@@ -950,7 +950,6 @@
       </div>
     </section>
   {% endif %}
-
   {% if open_logs %}
     <section class="panama-panel panama-missing-panel" aria-labelledby="open-logs-title">
       <div class="panama-panel-head">
@@ -961,12 +960,14 @@
         <ul class="rows rows-log">
           {% for log in open_logs %}
             <li>
-              <div>
-                <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
-                <p class="row-meta">{{ log.work_date|date:"d.m.Y" }} · {{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
-              </div>
-              <div>
-                {% if log.state == "Çıkış yok" %}<span class="tag tag-missing">Çıkış yok</span>{% else %}<span class="tag tag-in">İçeride</span>{% endif %}
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; width:100%;">
+                <div>
+                  <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
+                  <p class="row-meta">{{ log.work_date|date:"d.m.Y" }} · {{ log.shift.name|default:"Vardiya yok" }} · giriş {{ log.check_in_at|time:"H:i" }}</p>
+                </div>
+                <div style="flex-shrink:0;">
+                  {% if log.state == "Çıkış yok" %}<span class="tag tag-missing">Çıkış yok</span>{% else %}<span class="tag tag-in">İçeride</span>{% endif %}
+                </div>
               </div>
               <div class="row-actions">
                 <form class="panama-open-form" method="post" action="{% url 'dashboard_manual_check_out' %}">

@@ -140,9 +140,14 @@ def service_worker_view(request):
     return HttpResponse(SERVICE_WORKER_JS, content_type="application/javascript; charset=utf-8")
 
 
+class TrimmedLoginForm(LoginForm):
+    def clean_username(self):
+        return (self.cleaned_data.get("username") or "").strip()
+
+
 class PanamaLoginView(LoginView):
     template_name = "attendance/login.html"
-    authentication_form = LoginForm
+    authentication_form = TrimmedLoginForm
     redirect_authenticated_user = True
 
     def form_valid(self, form):

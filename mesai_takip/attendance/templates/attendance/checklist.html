@@ -97,30 +97,31 @@
 
   <section class="section" aria-labelledby="checklist-list-title">
     <h2 id="checklist-list-title">Kayıtlı kontrol listesi maddeleri</h2>
-
-    <form method="get" class="card form">
-      <div class="form-grid">
-        <div class="field">
-          <label for="id_filter_shift">Vardiyaya göre filtrele</label>
-          <select id="id_filter_shift" name="vardiya" onchange="this.form.submit()">
-            <option value="">Tüm kayıtlar</option>
-            <option value="genel"{% if selected_shift_filter == "genel" %} selected{% endif %}>Yalnızca tüm vardiyalar (genel)</option>
-            {% for sh in shifts %}
-              <option value="{{ sh.id }}"{% if selected_shift_filter == sh.id|stringformat:"s" %} selected{% endif %}>{{ sh.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        {% if selected_shift_filter %}
-          <div class="btn-row">
-            <a href="{% url 'checklist_manage' %}" class="btn btn-secondary">Sıfırla</a>
-          </div>
-        {% endif %}
-      </div>
-    </form>
-
     <ul class="rows">
+      
+        <form method="get" class="card form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="id_filter_shift">Vardiyaya göre filtrele</label>
+              <select id="id_filter_shift" name="vardiya" onchange="this.form.submit()">
+                <option value="">Tüm kayıtlar</option>
+                <option value="genel"{% if selected_shift_filter == "genel" %} selected{% endif %}>Yalnızca tüm vardiyalar (genel)</option>
+                {% for sh in shifts %}
+                  <option value="{{ sh.id }}"{% if selected_shift_filter == sh.id|stringformat:"s" %} selected{% endif %}>{{ sh.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% if selected_shift_filter %}
+              <div class="btn-row">
+                <a href="{% url 'checklist_manage' %}" class="btn btn-secondary">Sıfırla</a>
+              </div>
+            {% endif %}
+          </div>
+        </form>
+      
+    
       {% for item in checklist_items %}
-        <li>
+      <li>
           <div class="row-main">
             <div>
               <strong>{{ item.title }}</strong>
@@ -140,7 +141,7 @@
               <button type="submit" class="btn btn-danger">Sil</button>
             </form>
           </div>
-        </li>
+      </li>
       {% empty %}
         <li class="empty">Seçilen filtreye uygun kontrol listesi maddesi bulunamadı</li>
       {% endfor %}
@@ -148,12 +149,13 @@
   </section>
 
   <section class="section" id="tamamlanan-kayitlar" aria-labelledby="completed-checklists-title">
+    
     <div class="section-head">
       <h2 id="completed-checklists-title">Tamamlanan Kontrol Kayıtları</h2>
       <span class="small muted">Tüm geçmiş kayıtlar</span>
     </div>
 
-    <ul class="rows">
+    <ul class="rows" style="padding: 14px;">
       {% for rec in all_checklist_records %}
         <li style="display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:14px; margin-bottom:10px; border:1px solid #cbd5e1; border-radius:12px; background:#ffffff;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;">

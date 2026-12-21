@@ -785,6 +785,7 @@
 
   dialog.panama-modal select,
   dialog.panama-modal input[type="time"],
+  dialog.panama-modal input[type="datetime-local"],
   dialog.panama-modal input[type="text"],
   dialog.panama-modal textarea {
     width: 100%;
@@ -801,11 +802,53 @@
 
   dialog.panama-modal select:focus,
   dialog.panama-modal input[type="time"]:focus,
+  dialog.panama-modal input[type="datetime-local"]:focus,
   dialog.panama-modal input[type="text"]:focus,
   dialog.panama-modal textarea:focus {
     outline: none;
     border-color: #004c2b;
     box-shadow: 0 0 0 3px rgba(0, 76, 43, 0.15);
+  }
+
+  dialog.panama-modal .panama-normal-check {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 9px !important;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #0f172a;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  dialog.panama-modal .panama-normal-check:hover {
+    border-color: #94a3b8 !important;
+    background: #f8fafc;
+  }
+
+  dialog.panama-modal .panama-normal-check:has(input:checked) {
+    background: #ecfdf5;
+    border-color: #004c2b !important;
+    color: #004c2b;
+  }
+
+  dialog.panama-modal .panama-normal-check input[type="checkbox"] {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    margin: 0 !important;
+    accent-color: #004c2b;
+    cursor: pointer;
   }
 
   dialog.panama-modal .btn-row {
@@ -879,6 +922,15 @@
     border-radius: 0 !important;
     background: #ffffff !important;
     box-sizing: border-box !important;
+  }
+
+  dialog.panama-modal input[type="datetime-local"],
+  dialog.panama-modal input[type="time"] {
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 9px !important;
   }
 </style>
 
@@ -1179,7 +1231,7 @@
 </div>
 
 <dialog id="manual-dialog" class="panama-modal" aria-labelledby="manual-title">
-  <form method="post" action="{% url 'dashboard_manual_check_in' %}" class="dialog-body">
+  <form method="post" action="{% url 'dashboard_manual_check_in' %}" class="dialog-body" id="manual-check-in-form">
     {% csrf_token %}
     <h2 id="manual-title">Manuel giriş ekle</h2>
     <p class="muted">Konum veya kamera sorunu yaşayan çalışanı, gerçekte geldiği saatle kaydeder</p>
@@ -1194,12 +1246,22 @@
       <label for="manual-shift">Vardiya</label>
       <select name="shift" id="manual-shift" required>
         <option value="">Seçin…</option>
-        {% for s in shifts %}<option value="{{ s.id }}">{{ s.name }} ({{ s.start_time|time:"H:i" }}–{{ s.end_time|time:"H:i" }})</option>{% endfor %}
+        {% for s in shifts %}
+          <option
+            value="{{ s.id }}"
+            data-start-time="{{ s.start_time|time:'H:i' }}"
+            data-end-time="{{ s.end_time|time:'H:i' }}"
+          >{{ s.name }} ({{ s.start_time|time:"H:i" }}–{{ s.end_time|time:"H:i" }})</option>
+        {% endfor %}
       </select>
     </div>
     <div class="field">
       <label for="manual-time">Gerçek giriş saati</label>
       <input type="time" name="time" id="manual-time" value="{% now 'H:i' %}">
+      <label class="panama-normal-check" for="manual-normal-checkin">
+        <span class="panama-normal-check-label" id="manual-normal-checkin-label">Normal saatinde girdi</span>
+        <input type="checkbox" name="normal_check_in" id="manual-normal-checkin" disabled>
+      </label>
     </div>
     <div class="btn-row">
       <button type="submit" class="btn" data-busy-text="Kaydediliyor…">Girişi kaydet</button>
@@ -1278,6 +1340,7 @@
           const workDate = cb.getAttribute("data-work-date");
           const startTime = cb.getAttribute("data-start-time");
           const endTime = cb.getAttribute("data-end-time");
+          if (!workDate || !startTime || !endTime) return;
           const isOvernight = timeToMinutes(endTime) <= timeToMinutes(startTime);
           const targetDate = isOvernight ? addDaysIso(workDate, 1) : workDate;
           targetInput.value = `${targetDate}T${endTime}`;
@@ -1288,6 +1351,62 @@
         }
       });
     });
+
+    const shiftSelect = document.getElementById("manual-shift");
+    const manualCb = document.getElementById("manual-normal-checkin");
+    const manualLabel = document.getElementById("manual-normal-checkin-label");
+    const manualTimeInput = document.getElementById("manual-time");
+    const manualForm = document.getElementById("manual-check-in-form");
+
+    if (shiftSelect && manualCb && manualTimeInput) {
+      let lastManualTime = manualTimeInput.value;
+
+      function syncManualShiftCheckIn() {
+        const opt = shiftSelect.selectedOptions[0];
+        const startTime = opt ? opt.getAttribute("data-start-time") : "";
+
+        if (!startTime) {
+          manualCb.disabled = true;
+          manualCb.checked = false;
+          if (manualLabel) manualLabel.textContent = "Normal saatinde girdi";
+          return;
+        }
+
+        manualCb.disabled = false;
+        if (manualLabel) manualLabel.textContent = `Normal saatinde girdi (${startTime})`;
+
+        if (manualCb.checked) {
+          manualTimeInput.value = startTime;
+          lastManualTime = startTime;
+          manualTimeInput.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+
+      manualCb.addEventListener("change", () => {
+        const opt = shiftSelect.selectedOptions[0];
+        const startTime = opt ? opt.getAttribute("data-start-time") : "";
+        if (!startTime) {
+          manualCb.checked = false;
+          return;
+        }
+        if (manualCb.checked) {
+          lastManualTime = manualTimeInput.value;
+          manualTimeInput.value = startTime;
+          manualTimeInput.dispatchEvent(new Event("change", { bubbles: true }));
+        } else if (lastManualTime) {
+          manualTimeInput.value = lastManualTime;
+          manualTimeInput.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+
+      shiftSelect.addEventListener("change", syncManualShiftCheckIn);
+      manualForm?.addEventListener("reset", () => {
+        manualCb.checked = false;
+        manualCb.disabled = true;
+        if (manualLabel) manualLabel.textContent = "Normal saatinde girdi";
+      });
+      syncManualShiftCheckIn();
+    }
   })();
 
   (() => {

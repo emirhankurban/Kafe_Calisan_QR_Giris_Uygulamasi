@@ -151,16 +151,14 @@ class PanamaLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        user = self.request.user
-
+        user = form.get_user()
         allowed, error_msg = verify_or_bind_device(user, self.request)
         if not allowed:
-            logout(self.request)
-            messages.error(self.request, error_msg)
-            return redirect("login")
+            form.add_error(None, error_msg)
+            return self.form_invalid(form)
 
-        if is_screen_account(user):
+        response = super().form_valid(form)
+        if is_screen_account(self.request.user):
             self.request.session.set_expiry(SCREEN_SESSION_SECONDS)
         return response
 
@@ -1352,13 +1350,36 @@ def dashboard_change_log_shift(request):
 
     local_in = timezone.localtime(log.check_in_at)
     status, late_minutes = services.compute_punctuality(local_in, new_shift)
-    log.shift = new_shift
-    log.status = status
-    log.late_minutes = late_minutes
-    log.shift_mismatch = False
-    log.suggested_shift = None
-    log.save(update_fields=["shift", "status", "late_minutes", "shift_mismatch", "suggested_shift"])
-    messages.success(request, f"{display_name(log.user)} vardiyası '{new_shift.name}' olarak güncellendi.")
+    week_start = monday_of(log.work_date)
+    day_of_week = log.work_date.weekday()
+
+    with transaction.atomic():
+        log.shift = new_shift
+        log.status = status
+        log.late_minutes = late_minutes
+        log.shift_mismatch = False
+        log.suggested_shift = None
+        log.save(
+            update_fields=[
+                "shift",
+                "status",
+                "late_minutes",
+                "shift_mismatch",
+                "suggested_shift",
+            ]
+        )
+
+        WeeklyShiftPlan.objects.update_or_create(
+            week_start=week_start,
+            user=log.user,
+            day_of_week=day_of_week,
+            defaults={"shift": new_shift},
+        )
+
+    messages.success(
+        request,
+        f"{display_name(log.user)} vardiyası '{new_shift.name}' olarak güncellendi ve haftalık plana işlendi.",
+    )
     return redirect("dashboard")
 
 

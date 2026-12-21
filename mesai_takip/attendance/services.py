@@ -427,6 +427,81 @@ def dispatch_shift_start_reminders(now=None, lead_minutes=30):
             logger.warning("Vardiya başlangıç hatırlatması atlandı (plan_id=%s): %s", getattr(plan, "id", None), exc)
 
 
+def dispatch_no_show_alerts(now=None, max_delay_hours=4):
+    """Vardiya başlangıç (+ tolerans) saati geçmesine rağmen giriş yapmayan çalışanları yöneticilere bildirir."""
+    now = now or timezone.now()
+    tz = timezone.get_current_timezone()
+    local_now = timezone.localtime(now, tz)
+    today = local_now.date()
+
+    plans = WeeklyShiftPlan.objects.filter(
+        week_start=monday_of(today),
+        day_of_week=today.weekday(),
+        user__is_active=True,
+        user__is_staff=False,
+    ).select_related("user", "shift")
+
+    sent_total = 0
+    for plan in plans:
+        try:
+            if not plan.shift or not getattr(plan.shift, "start_time", None):
+                continue
+
+            shift_start = timezone.make_aware(datetime.combine(today, plan.shift.start_time), tz)
+            grace = getattr(plan.shift, "grace_minutes", 0) or 0
+            deadline = shift_start + timedelta(minutes=grace)
+
+            # Henüz vardiya/tolerans saati gelmediyse veya çok eski bir vardiyaysa atla
+            if local_now < deadline:
+                continue
+            if local_now > shift_start + timedelta(hours=max_delay_hours):
+                continue
+
+            # Zaten giriş yapmışsa atla
+            if AttendanceLog.objects.filter(user=plan.user, work_date=today).exists():
+                continue
+
+            reminder_kind = f"no_show_staff:{plan.shift.start_time:%H%M}"
+            if EmployeeReminderLog.objects.filter(
+                user=plan.user,
+                work_date=today,
+                kind=reminder_kind,
+            ).exists():
+                continue
+
+            delay_minutes = max(0, int((local_now - shift_start).total_seconds() // 60))
+            name = display_name(plan.user)
+            logger.info(
+                "Vardiyada değil uyarısı tetiklendi -> user=%s shift=%s kind=%s gecikme=%d dk",
+                plan.user.username,
+                plan.shift.name,
+                reminder_kind,
+                delay_minutes,
+            )
+
+            body = (
+                f"{name}, {plan.shift.name} ({plan.shift.start_time:%H:%M}) vardiyasına "
+                f"henüz giriş yapmadı ({delay_minutes} dk geçti)."
+            )
+            sent = send_staff_push_notification(
+                "Vardiya Gelmeme Uyarısı",
+                body,
+                url="/dashboard/",
+                ttl=3600,
+                tag=f"no-show-{today.isoformat()}-{plan.user_id}-{plan.shift.start_time:%H%M}",
+            )
+            if sent > 0:
+                EmployeeReminderLog.objects.get_or_create(
+                    user=plan.user,
+                    work_date=today,
+                    kind=reminder_kind,
+                )
+                sent_total += 1
+        except Exception as exc:
+            logger.warning("Vardiyada değil uyarısı atlandı (plan_id=%s): %s", getattr(plan, "id", None), exc)
+
+    return sent_total
+
 def open_night_log(user, at):
     yesterday = timezone.localtime(at).date() - timedelta(days=1)
     log = (

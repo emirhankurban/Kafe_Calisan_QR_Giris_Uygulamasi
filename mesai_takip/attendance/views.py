@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, logout
+from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db import transaction
@@ -358,6 +359,7 @@ def profile_view(request):
             "recent_logs": recent_logs,
             "announcements": services.active_announcements(today),
             "checklist": _resolve_employee_checklist(request.user),
+            "team_plan": services.team_week_plan(monday_of(today)),
             "active_emp_tab": "home",
         },
     )
@@ -510,13 +512,11 @@ def employee_preference_save(request):
         messages.error(request, first_error(form))
         return redirect("employee_preferences")
 
-    ShiftPreference.objects.update_or_create(
+    services.save_shift_preference(
         user=request.user,
         target_date=form.cleaned_data["target_date"],
-        defaults={
-            "preference_type": form.cleaned_data["preference_type"],
-            "note": form.cleaned_data["note"].strip(),
-        },
+        preference_type=form.cleaned_data["preference_type"],
+        note=form.cleaned_data["note"],
     )
     messages.success(request, f"{form.cleaned_data['target_date']:%d.%m.%Y} tarihi için tercihiniz kaydedildi.")
     return redirect("employee_preferences")
@@ -573,6 +573,9 @@ def employees_manage_view(request):
             form = EmployeeCreateForm(request.POST)
             if form.is_valid():
                 user = form.save()
+                if form.cleaned_data["account_type"] == "screen":
+                    screen_group, _ = Group.objects.get_or_create(name=SCREEN_GROUP)
+                    user.groups.add(screen_group)
                 messages.success(request, f"'{display_name(user)}' çalışan olarak eklendi.")
                 return redirect("employees_manage")
 

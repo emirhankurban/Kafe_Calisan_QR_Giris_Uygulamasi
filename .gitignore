@@ -1,0 +1,17 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Local Python environment
+/venv/
+/mesai_takip/venv/
+
+# Local Django data and generated static files
+/mesai_takip/db.sqlite3
+/mesai_takip/staticfiles/
+/mesai_takip/yedekler/
+
+# Local environment variables
+.env
+.env.*
+!.env.example

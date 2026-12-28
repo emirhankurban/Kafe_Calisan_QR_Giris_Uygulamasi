@@ -1112,7 +1112,33 @@ def create_swap_request(*, requester, target_user, requester_date, target_date, 
             f"{display_name(requester)}, {requester_date:%d.%m} ile {target_date:%d.%m} vardiyasını takas etmek istiyor.",
             url="/",
         )
+        _schedule_staff_push(
+            "Yeni Vardiya Takas Talebi",
+            f"{display_name(requester)}, {display_name(target_user)} ile "
+            f"{requester_date:%d.%m} / {target_date:%d.%m} tarihleri için takas talebi oluşturdu.",
+            url="/dashboard/",
+        )
     return swap
+
+
+def save_shift_preference(*, user, target_date, preference_type, note=""):
+    with transaction.atomic():
+        preference, created = ShiftPreference.objects.update_or_create(
+            user=user,
+            target_date=target_date,
+            defaults={
+                "preference_type": preference_type,
+                "note": (note or "").strip(),
+            },
+        )
+        action = "oluşturdu" if created else "güncelledi"
+        _schedule_staff_push(
+            "Yeni Vardiya / İzin Tercihi" if created else "Vardiya / İzin Tercihi Güncellendi",
+            f"{display_name(user)}, {target_date:%d.%m.%Y} için "
+            f"{preference.get_preference_type_display()} tercihini {action}.",
+            url="/dashboard/plan/",
+        )
+    return preference, created
 
 
 def cancel_swap_request(swap, *, actor):

@@ -234,4 +234,41 @@
     {% endfor %}
   </ul>
 </section>
+
+<section class="section" aria-labelledby="team-week-title">
+  <h2 id="team-week-title">Ekibin Bu Haftaki Planı</h2>
+  {% if team_plan %}
+    <div class="table-wrap">
+      <table>
+        <caption class="visually-hidden">Ekibin bu haftaki vardiya planı</caption>
+        <thead>
+          <tr>
+            <th scope="col">Çalışan</th>
+            <th scope="col">Pzt</th>
+            <th scope="col">Sal</th>
+            <th scope="col">Çar</th>
+            <th scope="col">Per</th>
+            <th scope="col">Cum</th>
+            <th scope="col">Cmt</th>
+            <th scope="col">Paz</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for member in team_plan %}
+            <tr>
+              <th scope="row">{{ member.name }}</th>
+              {% for shift in member.days %}
+                <td>{{ shift }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Bu hafta için ekip planı bulunmuyor.</p>
+  {% endif %}
+</section>
+
+<p><a href="{% url 'password_change' %}">Şifremi değiştir</a></p>
 {% endblock %}

@@ -4,8 +4,10 @@ from decimal import Decimal
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from .auth import is_locked
 from .models import (
     Announcement,
     AttendanceLog,
@@ -37,6 +39,10 @@ def active_employees():
 
 
 class LoginForm(AuthenticationForm):
+    error_messages = {
+        "invalid_login": "Kullanıcı adı veya şifre hatalı.",
+        "inactive": "Bu hesap pasif.",
+    }
     username = forms.CharField(
         label="Kullanıcı adı",
         widget=forms.TextInput(attrs={"autocomplete": "username", "autofocus": True}),
@@ -47,8 +53,25 @@ class LoginForm(AuthenticationForm):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
 
+    def clean(self):
+        try:
+            return super().clean()
+        except ValidationError:
+            if is_locked(self.cleaned_data.get("username"), self.request):
+                raise ValidationError("Çok fazla hatalı deneme yaptınız. Lütfen daha sonra tekrar deneyin.")
+            raise
+
 
 class ShiftForm(forms.ModelForm):
+    grace_minutes = forms.IntegerField(
+        label="Tolerans (dk)",
+        required=False,
+        initial=10,
+        min_value=0,
+        max_value=120,
+        widget=forms.NumberInput(attrs={"min": 0, "max": 120, "value": 10}),
+    )
+
     class Meta:
         model = Shift
         fields = ["name", "start_time", "end_time", "grace_minutes"]
@@ -69,6 +92,10 @@ class ShiftForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["start_time"].input_formats = ["%H:%M", "%H:%M:%S"]
         self.fields["end_time"].input_formats = ["%H:%M", "%H:%M:%S"]
+
+    def clean_grace_minutes(self):
+        minutes = self.cleaned_data.get("grace_minutes")
+        return self.instance._meta.get_field("grace_minutes").get_default() if minutes is None else minutes
 
     def clean(self):
         cleaned = super().clean()
@@ -108,8 +135,13 @@ class ManualCheckInForm(forms.Form):
         if chosen_time:
             tz = timezone.get_current_timezone()
             today = timezone.localdate()
-            cleaned["at"] = timezone.make_aware(datetime.combine(today, chosen_time), tz)
+            check_in_at = timezone.make_aware(datetime.combine(today, chosen_time), tz)
+            if check_in_at > timezone.localtime():
+                self.add_error("time", "Gelecekteki bir saate giriş kaydı eklenemez.")
+            else:
+                cleaned["at"] = check_in_at
         return cleaned
+
 
 class ManualCheckOutForm(forms.Form):
     log_id = forms.ModelChoiceField(
@@ -130,6 +162,8 @@ class ManualCheckOutForm(forms.Form):
         log, at = cleaned.get("log_id"), cleaned.get("check_out_at")
         if log and at and at <= log.check_in_at:
             raise forms.ValidationError("Çıkış saati giriş saatinden sonra olmalı.")
+        if at and at > timezone.now():
+            self.add_error("check_out_at", "Gelecekteki bir saate çıkış kaydı eklenemez.")
         return cleaned
 
 
@@ -145,6 +179,11 @@ class RemoveLogForm(forms.Form):
 
 
 class EmployeeCreateForm(forms.Form):
+    account_type = forms.ChoiceField(
+        choices=[("employee", "Çalışan"), ("screen", "Ekran (QR tableti)")],
+        required=False,
+        initial="employee",
+    )
     username = forms.CharField(
         label="Kullanıcı adı",
         max_length=150,

@@ -9,7 +9,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import AttendanceLog, Shift, WeeklyShiftPlan, WorkplaceSetting
+from .models import AttendanceLog, Shift, ShiftPreference, ShiftSwapRequest, WeeklyShiftPlan, WorkplaceSetting
 from . import qr_utils
 
 User = get_user_model()
@@ -32,6 +32,7 @@ class BaseCase(TestCase):
         self.workplace = WorkplaceSetting.objects.create(
             id=1, latitude=WORK_LAT, longitude=WORK_LON, allowed_radius_meters=100
         )
+        self.client.defaults["HTTP_X_DEVICE_ID"] = "attendance-test-device-001"
         self.staff = User.objects.create_user("yonetici", password="Yonetici-Sifre-123", is_staff=True)
         self.employee = User.objects.create_user(
             "ayse", password="Calisan-Sifre-123", first_name="Ayşe", last_name="Yılmaz"
@@ -546,7 +547,7 @@ class DashboardActionTests(BaseCase):
             self.assertEqual(self.client.get(reverse(name)).status_code, 405, name)
 
     def test_manual_check_in_and_duplicate(self):
-        data = {"employee": self.employee.id, "shift": self.morning.id}
+        data = {"employee": self.employee.id, "shift": self.morning.id, "time": "09:30"}
         with frozen(9, 30):
             self.client.post(reverse("dashboard_manual_check_in"), data)
             response = self.client.post(reverse("dashboard_manual_check_in"), data)
@@ -800,7 +801,8 @@ class HistoryTests(BaseCase):
         self.assertIn("spreadsheetml", response["Content-Type"])
         book = openpyxl.load_workbook(io.BytesIO(response.content))
         records = list(book["Kayitlar"].values)
-        self.assertEqual(len(records), 1 + 3)
+        self.assertEqual(records[2], ("Tarih", "Çalışan", "Giriş", "Çıkış", "Süre (sa:dk)", "Gecikme (dk)", "Kaynak"))
+        self.assertEqual(len(records[3:]), 3)
         summary = {row[0]: row for row in list(book["Toplamlar"].values)[1:]}
         self.assertEqual(summary["Ayşe Yılmaz"][1:], (2, "8:00", 1, 1))
         self.assertEqual(summary["Mehmet Kaya"][2], "4:30")
@@ -817,11 +819,11 @@ class HistoryTests(BaseCase):
             response = self.client.get(self.url, {**self.query, "employee": self.mehmet.id})
         self.assertEqual(list(self.totals_by_name(response)), ["Mehmet Kaya"])
 
-    def test_default_range_is_the_current_month(self):
+    def test_default_range_covers_the_recent_fourteen_days(self):
         with frozen(10, 0):
             response = self.client.get(self.url)
         form = response.context["form"]
-        self.assertEqual(form.cleaned_data["start"], TODAY.replace(day=1))
+        self.assertEqual(form.cleaned_data["start"], TODAY - timedelta(days=13))
         self.assertEqual(form.cleaned_data["end"], TODAY)
 
     def test_bad_ranges_are_rejected_without_crashing(self):
@@ -855,6 +857,60 @@ class TeamPlanTests(BaseCase):
         self.assertEqual(team["Mehmet Kaya"][TODAY.weekday()], "Sabah")
         self.assertEqual(team["Ayşe Yılmaz"], ["İzinli"] * 7)
         self.assertContains(response, "Ekibin Bu Haftaki Planı")
+
+
+class EmployeeRequestNotificationTests(BaseCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.employee)
+
+    def test_shift_swap_creation_notifies_managers(self):
+        target = User.objects.create_user("mehmet", password="Calisan-Sifre-123", first_name="Mehmet")
+        evening = Shift.objects.create(
+            name="Akşam", start_time=time(17, 0), end_time=time(23, 0), grace_minutes=10
+        )
+        requester_date = TODAY + timedelta(days=1)
+        target_date = TODAY + timedelta(days=2)
+        self.plan(self.employee, requester_date, self.morning)
+        self.plan(target, target_date, evening)
+
+        with mock.patch("attendance.services._schedule_staff_push") as notify_staff:
+            with frozen(10, 0):
+                response = self.client.post(
+                    reverse("employee_swap_create"),
+                    {
+                        "target_user": target.id,
+                        "requester_date": requester_date.isoformat(),
+                        "target_date": target_date.isoformat(),
+                    },
+                )
+
+        self.assertRedirects(response, reverse("employee_swap"), fetch_redirect_response=False)
+        self.assertTrue(ShiftSwapRequest.objects.filter(requester=self.employee).exists())
+        notify_staff.assert_called_once()
+        self.assertEqual(notify_staff.call_args.args[0], "Yeni Vardiya Takas Talebi")
+        self.assertIn("Ayşe Yılmaz", notify_staff.call_args.args[1])
+        self.assertEqual(notify_staff.call_args.kwargs["url"], "/dashboard/")
+
+    def test_shift_preference_submission_notifies_managers(self):
+        target_date = TODAY + timedelta(days=1)
+
+        with mock.patch("attendance.services._schedule_staff_push") as notify_staff:
+            response = self.client.post(
+                reverse("employee_preference_save"),
+                {
+                    "target_date": target_date.isoformat(),
+                    "preference_type": ShiftPreference.PREF_UNAVAILABLE,
+                    "note": "Kişisel izin",
+                },
+            )
+
+        self.assertRedirects(response, reverse("employee_preferences"), fetch_redirect_response=False)
+        self.assertTrue(ShiftPreference.objects.filter(user=self.employee, target_date=target_date).exists())
+        notify_staff.assert_called_once()
+        self.assertEqual(notify_staff.call_args.args[0], "Yeni Vardiya / İzin Tercihi")
+        self.assertIn("İzin İstiyor", notify_staff.call_args.args[1])
+        self.assertEqual(notify_staff.call_args.kwargs["url"], "/dashboard/plan/")
 
 
 class RedesignedPagesTests(BaseCase):

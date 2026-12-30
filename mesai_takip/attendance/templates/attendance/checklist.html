@@ -3,10 +3,80 @@
 {% block title %}Checklist — Panama Takip{% endblock %}
 
 {% block content %}
-  <div class="page-head">
+<style>
+    .section ul.rows > li.chk-item-row {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 10px !important;
+    }
+
+    .section ul.rows > li.chk-item-row .row-actions {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+      width: 100% !important;
+    }
+
+    .section ul.rows > li.chk-item-row .row-actions > form {
+      display: flex !important;
+      width: 100% !important;
+      margin: 0 !important;
+    }
+
+    .section ul.rows > li.chk-item-row .row-actions .btn {
+      width: 100% !important;
+      flex: 1 1 0 !important;
+      justify-content: center !important;
+      text-align: center !important;
+      box-sizing: border-box !important;
+    }
+
+    @media (min-width: 768px) {
+      .section ul.rows > li.chk-item-row {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 16px !important;
+      }
+
+      .section ul.rows > li.chk-item-row .row-main {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+      }
+
+      .section ul.rows > li.chk-item-row .row-actions {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        width: auto !important;
+        flex: 0 0 auto !important;
+        gap: 8px !important;
+      }
+
+      .section ul.rows > li.chk-item-row .row-actions > form {
+        display: flex !important;
+        width: auto !important;
+        flex: 0 0 auto !important;
+      }
+
+      .section ul.rows > li.chk-item-row .row-actions .btn {
+        width: 112px !important;
+        min-width: 112px !important;
+        max-width: 112px !important;
+        flex: 0 0 112px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+      }
+    }
+  </style>
+{% if request.resolver_match.url_name == "checklist_manage" %}
+  <div class="mobile-page-head">
     <h1>Checklist</h1>
     <p>Vardiya giriş ve çıkış kontrol listesi maddelerini ekleyin, düzenleyin veya silin</p>
   </div>
+{% endif %}
 
   {% if editing_item and edit_form %}
     <section class="section" aria-labelledby="edit-checklist-title">
@@ -98,30 +168,28 @@
   <section class="section" aria-labelledby="checklist-list-title">
     <h2 id="checklist-list-title">Kayıtlı kontrol listesi maddeleri</h2>
     <ul class="rows">
-      
-        <form method="get" class="card form">
-          <div class="form-grid">
-            <div class="field">
-              <label for="id_filter_shift">Vardiyaya göre filtrele</label>
-              <select id="id_filter_shift" name="vardiya" onchange="this.form.submit()">
-                <option value="">Tüm kayıtlar</option>
-                <option value="genel"{% if selected_shift_filter == "genel" %} selected{% endif %}>Yalnızca tüm vardiyalar (genel)</option>
-                {% for sh in shifts %}
-                  <option value="{{ sh.id }}"{% if selected_shift_filter == sh.id|stringformat:"s" %} selected{% endif %}>{{ sh.name }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            {% if selected_shift_filter %}
-              <div class="btn-row">
-                <a href="{% url 'checklist_manage' %}" class="btn btn-secondary">Sıfırla</a>
-              </div>
-            {% endif %}
+      <form method="get" class="card form">
+        <div class="form-grid">
+          <div class="field">
+            <label for="id_filter_shift">Vardiyaya göre filtrele</label>
+            <select id="id_filter_shift" name="vardiya" onchange="this.form.submit()">
+              <option value="">Tüm kayıtlar</option>
+              <option value="genel"{% if selected_shift_filter == "genel" %} selected{% endif %}>Yalnızca tüm vardiyalar (genel)</option>
+              {% for sh in shifts %}
+                <option value="{{ sh.id }}"{% if selected_shift_filter == sh.id|stringformat:"s" %} selected{% endif %}>{{ sh.name }}</option>
+              {% endfor %}
+            </select>
           </div>
-        </form>
-      
-    
+          {% if selected_shift_filter %}
+            <div class="btn-row">
+              <a href="{% url 'checklist_manage' %}" class="btn btn-secondary">Sıfırla</a>
+            </div>
+          {% endif %}
+        </div>
+      </form>
+
       {% for item in checklist_items %}
-      <li>
+        <li class="chk-item-row">
           <div class="row-main">
             <div>
               <strong>{{ item.title }}</strong>
@@ -134,14 +202,14 @@
           </div>
           <div class="row-actions">
             <a href="{% url 'checklist_manage' %}?duzenle={{ item.id }}{% if selected_shift_filter %}&vardiya={{ selected_shift_filter }}{% endif %}" class="btn btn-secondary">Düzenle</a>
-            <form method="post" style="display:inline;" onsubmit="return confirm('Bu maddeyi silmek istediğinize emin misiniz?');">
+            <form method="post" onsubmit="return confirm('Bu maddeyi silmek istediğinize emin misiniz?');">
               {% csrf_token %}
               <input type="hidden" name="action" value="delete_item">
               <input type="hidden" name="item_id" value="{{ item.id }}">
               <button type="submit" class="btn btn-danger">Sil</button>
             </form>
           </div>
-      </li>
+        </li>
       {% empty %}
         <li class="empty">Seçilen filtreye uygun kontrol listesi maddesi bulunamadı</li>
       {% endfor %}
@@ -149,7 +217,6 @@
   </section>
 
   <section class="section" id="tamamlanan-kayitlar" aria-labelledby="completed-checklists-title">
-    
     <div class="section-head">
       <h2 id="completed-checklists-title">Tamamlanan Kontrol Kayıtları</h2>
       <span class="small muted">Tüm geçmiş kayıtlar</span>

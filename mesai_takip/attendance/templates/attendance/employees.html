@@ -2,10 +2,88 @@
 {% block title %}Çalışanlar — Panama Takip{% endblock %}
 
 {% block content %}
-<div class="page-head">
-  <h1>Çalışanlar</h1>
-  <p>Hesaplar silinmez; ayrılan çalışanı pasife alın, kayıtları korunur</p>
-</div>
+<style>
+  .emp-form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .emp-form-grid .field {
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .emp-form-grid .field input,
+  .emp-form-grid .field select {
+    width: 100%;
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+  .emp-form-grid .help {
+    margin: 4px 0 0;
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+  @media (max-width: 960px) {
+    .emp-form-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .emp-form-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .emp-accounts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 720px) {
+    .emp-accounts-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .emp-accounts-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .emp-account-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #ffffff;
+    min-width: 0;
+  }
+  .emp-account-card .row-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .emp-account-card .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+</style>
+{% if request.resolver_match.url_name == "employees_manage" %}
+  <div class="mobile-page-head">
+    <h1>Çalışanlar</h1>
+    <p>Hesaplar silinmez; ayrılan çalışanı pasife alın, kayıtları korunur</p>
+  </div>
+{% endif %}
 
 <section class="section" aria-labelledby="add-title">
   <h2 id="add-title">Hesap ekle</h2>
@@ -16,7 +94,7 @@
     <p class="notice notice-error" role="alert">{{ error }}</p>
     {% endfor %}
 
-    <div class="form-grid">
+    <div class="emp-form-grid">
       <div class="field">
         <label for="id_full_name">Ad soyad</label>
         <input type="text" id="id_full_name" name="full_name" value="{{ form.full_name.value|default_if_none:'' }}" autocomplete="off" />
@@ -52,9 +130,9 @@
 
 <section class="section" aria-labelledby="list-title">
   <h2 id="list-title">Kayıtlı hesaplar</h2>
-  <ul class="rows">
+  <ul class="emp-accounts-grid">
     {% for emp in employees %}
-    <li>
+    <li class="emp-account-card">
       <div class="row-main">
         <div>
           <strong>{{ emp.get_full_name|default:emp.username }}</strong>
@@ -82,7 +160,7 @@
       </div>
     </li>
     {% empty %}
-    <li class="empty">Henüz çalışan yok</li>
+    <li class="empty" style="grid-column: 1 / -1;">Henüz çalışan yok</li>
     {% endfor %}
   </ul>
 </section>

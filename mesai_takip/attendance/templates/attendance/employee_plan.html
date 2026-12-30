@@ -4,24 +4,6 @@
 
 {% block content %}
 <style>
-  tr.is-me-row th,
-  tr.is-me-row td {
-    background-color: #ecfdf5 !important;
-    color: #064e3b !important;
-    font-weight: 600;
-  }
-
-  tr.is-me-row th {
-    border-left: 4px solid #004c2b;
-    color: #004c2b !important;
-    font-weight: 800;
-  }
-
-  tr.is-me-row td.muted {
-    color: #047857 !important;
-    opacity: 0.75;
-  }
-
   main.page > section.section,
   main.page > .emp-card,
   main.page > .emp-scan-hero,
@@ -30,20 +12,120 @@
     overflow: hidden !important;
   }
 
-  main.page > section.section > .table-wrap,
-  main.page > section.section > ul.rows {
+  .my-week-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
     border-radius: 14px !important;
     overflow: hidden !important;
   }
 
-  main.page > section.section > .table-wrap {
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
+  .my-week-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 0.94rem;
+    color: #0f172a;
   }
 
-  main.page > section.section > .table-wrap th,
-  main.page > section.section > .table-wrap td {
+  .my-week-row:last-child {
+    border-bottom: none;
+  }
+
+  .my-week-row.is-today {
+    background-color: #ecfdf5 !important;
+    color: #064e3b !important;
+    box-shadow: inset 4px 0 0 #004c2b;
+  }
+
+  .my-week-day strong {
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .my-week-row.is-today .my-week-day strong,
+  .my-week-row.is-today .my-week-shift {
+    color: #004c2b;
+    font-weight: 700;
+  }
+
+  .my-week-shift {
+    text-align: right;
     white-space: nowrap;
+  }
+
+  .team-plan-wrap {
+    width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px !important;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+  }
+
+  .team-plan-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    background: #ffffff;
+  }
+
+  .team-plan-table thead th {
+    padding: 12px 14px;
+    background: #ffffff !important;
+    color: #475569 !important;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .team-plan-table tbody th,
+  .team-plan-table tbody td {
+    padding: 13px 14px;
+    background: #ffffff;
+    color: #0f172a;
+    text-align: left;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .team-plan-table tbody tr:last-child th,
+  .team-plan-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .team-plan-table tbody th:first-child {
+    font-weight: 700;
+  }
+
+  .team-plan-table tbody td.muted {
+    color: #64748b;
+  }
+
+  .team-plan-table tbody tr.is-me-row th,
+  .team-plan-table tbody tr.is-me-row td {
+    background-color: #ecfdf5 !important;
+    color: #064e3b !important;
+    font-weight: 600;
+  }
+
+  .team-plan-table tbody tr.is-me-row th {
+    box-shadow: inset 4px 0 0 #004c2b;
+    color: #004c2b !important;
+    font-weight: 800;
+  }
+
+  .team-plan-table tbody tr.is-me-row td.muted {
+    color: #047857 !important;
+    opacity: 0.78;
   }
 </style>
 
@@ -52,13 +134,20 @@
     <h2 id="my-week">Bu haftam</h2>
     <p class="small muted">{{ monday|date:"d.m" }} haftası</p>
   </div>
-  <ul class="rows">
+  <ul class="my-week-list">
     {% for r in rows %}
-      <li class="{% if r.is_today %}today{% endif %}"{% if r.is_today %} aria-current="date"{% endif %}>
-        <div class="row-main">
-          <span><strong>{{ r.day_label }}</strong> <span class="muted num">{{ r.date|date:"d.m" }}</span>{% if r.is_today %} · bugün{% endif %}</span>
-          <span>{% if r.shift %}{{ r.shift.name }} <span class="muted num">{{ r.shift.start_time|time:"H:i" }}–{{ r.shift.end_time|time:"H:i" }}</span>{% else %}<span class="muted">İzinli</span>{% endif %}</span>
-        </div>
+      <li class="my-week-row{% if r.is_today %} is-today{% endif %}"{% if r.is_today %} aria-current="date"{% endif %}>
+        <span class="my-week-day">
+          <strong>{{ r.day_label }}</strong>
+          <span class="muted num">{{ r.date|date:"d.m" }}</span>{% if r.is_today %} · bugün{% endif %}
+        </span>
+        <span class="my-week-shift">
+          {% if r.shift %}
+            {{ r.shift.name }} <span class="muted num">{{ r.shift.start_time|time:"H:i" }}–{{ r.shift.end_time|time:"H:i" }}</span>
+          {% else %}
+            <span class="muted">İzinli</span>
+          {% endif %}
+        </span>
       </li>
     {% endfor %}
   </ul>
@@ -68,10 +157,15 @@
   <h2 id="team-week">Ekibin Bu Haftaki Planı</h2>
   {% if team_plan %}
     {% with current_name=request.user.get_full_name|default:request.user.username %}
-    <div class="table-wrap">
-      <table>
+    <div class="team-plan-wrap">
+      <table class="team-plan-table">
         <caption class="visually-hidden">Ekibin bu haftaki vardiyaları</caption>
-        <thead><tr><th scope="col">Çalışan</th>{% for label in day_labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+        <thead>
+          <tr>
+            <th scope="col">Çalışan</th>
+            {% for label in day_labels %}<th scope="col">{{ label }}</th>{% endfor %}
+          </tr>
+        </thead>
         <tbody>
           {% for member in team_plan %}
             {% if member.user_id == request.user.id or member.id == request.user.id or member.username == request.user.username or member.name == current_name %}

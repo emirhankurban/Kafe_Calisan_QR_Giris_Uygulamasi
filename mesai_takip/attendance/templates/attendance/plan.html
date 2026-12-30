@@ -236,6 +236,21 @@
   }
 
   @media (min-width: 768px) {
+    .panama-plan-page .week-tabs {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+      width: 100% !important;
+    }
+
+    .panama-plan-page .week-tabs a {
+      width: 100% !important;
+      min-width: 0 !important;
+      justify-content: center !important;
+      text-align: center !important;
+      white-space: nowrap !important;
+    }
+
     .panama-plan-page .panama-top-actions {
       flex-direction: row;
       flex-wrap: wrap;
@@ -274,10 +289,12 @@
 </style>
 
 <div class="panama-plan-page">
-  <div class="page-head">
+{% if request.resolver_match.url_name == "dashboard_plan" %}
+  <div class="mobile-page-head">
     <h1>Vardiya planı</h1>
     <p>Boş bırakılan gün “İzinli” sayılır; o gün QR ile giriş yapılamaz. Geçmiş günler kilitlidir.</p>
   </div>
+{% endif %}
 
   {% if unplanned_days %}
     <p class="notice notice-warning" role="status">
@@ -289,7 +306,7 @@
   <nav class="week-tabs" aria-label="Hafta seçimi">
     {% for blk in blocks %}
       <a href="?hafta={{ blk.week_number }}{% if selected_month %}&ay={{ selected_month.key }}{% endif %}"{% if blk.week_number == number %} aria-current="page"{% endif %}>
-        {{ blk.week_number }}. hafta <span class="num">&nbsp;{{ blk.days.0|date:"d.m" }}–{{ blk.days.6|date:"d.m" }}</span>
+        {{ blk.week_number }}. hafta  <span class="num"> &nbsp;({{ blk.days.0|date:"d.m" }}–{{ blk.days.6|date:"d.m" }})</span>
       </a>
     {% endfor %}
   </nav>
@@ -310,9 +327,11 @@
   {% endif %}
 
   <div class="panama-top-actions">
-    <button type="button" class="btn btn-secondary" data-open-dialog="shift-dialog">Vardiya ekle</button>
-    <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}">4 haftayı Excel'e aktar</a>
-    <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}?hafta={{ number }}">Seçili haftayı Excel'e aktar</a>
+    <button type="button" class="btn btn-secondary" data-open-dialog="shift-dialog">Yeni vardiya ekle</button>
+    {% if shifts %}
+      <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}">4 haftayı Excel'e aktar</a>
+      <a class="btn btn-secondary" href="{% url 'export_weekly_plan_excel' %}?hafta={{ number }}">Seçili haftayı Excel'e aktar</a>
+    {% endif %}
   </div>
 
   {% if not shifts %}

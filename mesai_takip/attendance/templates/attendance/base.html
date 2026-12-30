@@ -8,7 +8,7 @@
     />
     <meta
       name="theme-color"
-      content="{% block theme_color %}#047857{% endblock %}"
+      content="{% block theme_color %}#002e19{% endblock %}"
     />
     <title>{% block title %}Panama Takip{% endblock %}</title>
     <link
@@ -20,9 +20,13 @@
     />
     <link rel="stylesheet" href="{% static 'attendance/app.css' %}" />
     <style id="panama-nav-clean">
+      :root {
+        --panama-sidebar-w: 360px;
+      }
+
       header.appbar,
       nav.nav {
-        background: #004c2b !important;
+        background: #002e19 !important;
         color: #ffffff !important;
       }
 
@@ -37,6 +41,116 @@
 
       header.appbar a.wordmark small {
         color: rgba(255, 255, 255, 0.85) !important;
+      }
+
+      header.appbar .appbar-active-page {
+        display: none;
+      }
+
+      header.appbar .user-menu {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      header.appbar .user-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.35rem 0.55rem;
+        background: transparent !important;
+        border: 0 !important;
+        border-radius: 6px;
+        color: rgba(255, 255, 255, 0.92) !important;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        text-decoration: none !important;
+        transition: background-color 0.2s ease, color 0.2s ease;
+      }
+
+      header.appbar .user-menu-btn:hover,
+      header.appbar .user-menu-btn:focus-visible,
+      header.appbar .user-menu[data-open="true"] .user-menu-btn {
+        background: rgba(255, 255, 255, 0.14) !important;
+        color: #ffffff !important;
+      }
+
+      header.appbar .user-menu-btn svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      header.appbar .user-menu-caret {
+        width: 14px !important;
+        height: 14px !important;
+        opacity: 0.82;
+        transition: transform 0.2s ease;
+      }
+
+      header.appbar .user-menu[data-open="true"] .user-menu-caret {
+        transform: rotate(180deg);
+      }
+
+      header.appbar .user-menu-popover {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 168px;
+        padding: 0.35rem;
+        background: #003a20;
+        border: 1px solid rgba(167, 243, 208, 0.28);
+        border-radius: 8px;
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.34);
+        z-index: 60;
+      }
+
+      header.appbar .user-menu[data-open="true"] .user-menu-popover {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+      }
+
+      header.appbar .user-menu-item,
+      header.appbar .user-menu-popover button.user-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        width: 100%;
+        padding: 0.52rem 0.7rem;
+        background: transparent !important;
+        border: 0 !important;
+        border-radius: 6px;
+        color: rgba(255, 255, 255, 0.94) !important;
+        font: inherit;
+        font-size: 0.88rem;
+        text-align: left;
+        text-decoration: none !important;
+        cursor: pointer;
+        transition: background-color 0.18s ease, color 0.18s ease;
+      }
+
+      header.appbar .user-menu-item:hover,
+      header.appbar .user-menu-item:focus-visible,
+      header.appbar .user-menu-item[aria-current="page"] {
+        background: rgba(255, 255, 255, 0.16) !important;
+        color: #ffffff !important;
+        font-weight: 700;
+      }
+
+      header.appbar .user-menu-popover button.user-menu-item:hover,
+      header.appbar .user-menu-popover button.user-menu-item:focus-visible {
+        background: rgba(254, 226, 226, 0.18) !important;
+        color: #ff6b6b !important;
       }
 
       header.appbar button.linklike,
@@ -57,6 +171,7 @@
         align-items: center !important;
         gap: 0.35rem !important;
         padding: 0.45rem 1rem 0 !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
         overflow-x: auto !important;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
@@ -151,18 +266,208 @@
         transition: none !important;
       }
 
+      @media (min-width: 961px) {
+        body.has-sidebar-nav header.appbar,
+        body.has-sidebar-nav nav.nav {
+          background: #004c2b !important;
+        }
+
+        body.has-sidebar-nav header.appbar {
+          position: fixed;
+          top: 0;
+          left: var(--panama-sidebar-w);
+          right: 0;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          min-height: 118px;
+          padding: 1.1rem 1.75rem;
+          z-index: 45;
+        }
+
+        body.has-sidebar-nav header.appbar .user-menu-popover {
+          background: #06683d;
+        }
+
+        body.has-sidebar-nav header.appbar .appbar-active-page {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.2rem;
+          min-width: 0;
+        }
+
+        body.has-sidebar-nav header.appbar .appbar-active-title-row {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.65rem;
+          font-size: 1.65rem;
+          font-weight: 800;
+          letter-spacing: -0.02em;
+          line-height: 1.15;
+          color: #ffffff;
+          white-space: nowrap;
+        }
+
+        body.has-sidebar-nav header.appbar .appbar-active-page svg {
+          width: 24px;
+          height: 24px;
+          flex-shrink: 0;
+          stroke: #a7f3d0;
+          fill: none;
+          stroke-width: 2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+
+        body.has-sidebar-nav header.appbar .appbar-active-subtitle {
+          font-size: 0.92rem;
+          font-weight: 500;
+          color: rgba(255, 255, 255, 0.85);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          max-width: 100%;
+        }
+
+        body.has-sidebar-nav header.appbar .user-menu {
+          flex-shrink: 0;
+          margin-left: auto;
+        }
+
+        body.has-sidebar-nav header.appbar .user-menu-btn {
+          padding: 0.75rem 1.15rem;
+          border-radius: 10px;
+          font-size: 1.35rem;
+          font-weight: 800;
+          gap: 0.65rem;
+        }
+
+        body.has-sidebar-nav header.appbar .user-menu-btn svg {
+          width: 26px;
+          height: 26px;
+        }
+
+        body.has-sidebar-nav header.appbar .user-menu-caret {
+          width: 20px !important;
+          height: 20px !important;
+        }
+
+        body.has-sidebar-nav header.appbar a.wordmark {
+          position: fixed;
+          top: 0;
+          bottom: 0;
+          left: 0;
+          width: var(--panama-sidebar-w);
+          display: flex !important;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: flex-start;
+          padding: 1.55rem 1.25rem;
+          background: #002e19 !important;
+          border-right: 1px solid rgba(255, 255, 255, 0.12);
+          font-size: 1.65rem;
+          font-weight: 900 !important;
+          letter-spacing: -0.015em;
+          line-height: 1.08;
+          box-sizing: border-box;
+          z-index: 48;
+        }
+
+        body.has-sidebar-nav header.appbar a.wordmark small {
+          display: block !important;
+          margin-top: 0.38rem;
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: rgba(255, 255, 255, 0.9) !important;
+        }
+
+        body.has-sidebar-nav nav.nav {
+          position: fixed !important;
+          top: 126px;
+          left: 0;
+          bottom: 0;
+          width: var(--panama-sidebar-w) !important;
+          background: transparent !important;
+          border-top: 0;
+          flex-direction: column !important;
+          align-items: stretch !important;
+          justify-content: flex-start !important;
+          gap: 0.45rem !important;
+          padding: 0.9rem 1.05rem 1.15rem !important;
+          overflow-x: hidden !important;
+          overflow-y: auto !important;
+          z-index: 50;
+        }
+
+        body.has-sidebar-nav nav.nav a,
+        body.has-sidebar-nav nav.nav a:link,
+        body.has-sidebar-nav nav.nav a:visited,
+        body.has-sidebar-nav nav.nav a:hover,
+        body.has-sidebar-nav nav.nav a:active {
+          justify-content: flex-start !important;
+          padding: 0.85rem 1.1rem !important;
+          border-radius: 8px !important;
+          font-size: 1.05rem;
+        }
+
+        body.has-sidebar-nav .panama-nav-indicator {
+          top: 0;
+          bottom: auto;
+          left: 0;
+          width: 4px;
+          height: 1px;
+          border-radius: 0 3px 3px 0;
+          transform-origin: 50% 0;
+        }
+
+        body.has-sidebar-nav main#icerik {
+          margin-left: var(--panama-sidebar-w) !important;
+          padding-top: 8.5rem !important;
+          max-width: none !important;
+          width: auto !important;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .panama-nav-indicator,
         nav.nav a,
-        nav.nav a svg.nav-ico {
+        nav.nav a svg.nav-ico,
+        header.appbar .user-menu-btn,
+        header.appbar .user-menu-caret {
           transition: none !important;
         }
       }
+
+      .mobile-page-head {
+  margin: 0 0 14px;
+}
+
+.mobile-page-head h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #0f172a;
+}
+
+.mobile-page-head p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+@media (min-width: 961px) {
+  .mobile-page-head {
+    display: none;
+  }
+}
     </style>
     <script src="{% static 'attendance/app.js' %}" defer></script>
     {% block head %}{% endblock %}
   </head>
-  <body class="{% block body_class %}{% endblock %}">
+  <body class="{% block body_class %}{% endblock %}{% if user.is_authenticated %} has-sidebar-nav{% endif %}" data-url-name="{{ request.resolver_match.url_name|default:'' }}">
     {% block body %}
     <a class="skip-link" href="#icerik">İçeriğe geç</a>
     {% with current=request.resolver_match.url_name %}
@@ -170,11 +475,53 @@
       <a class="wordmark" href="{% url 'home' %}" translate="no"
         >Panama<small>Mesai Takip</small></a
       >
+      <div class="appbar-active-page" id="panama-active-page-title" aria-live="polite"></div>
       {% if user.is_authenticated %}
-      <form method="post" action="{% url 'logout' %}">
-        {% csrf_token %}
-        <button type="submit" class="linklike">Oturumu kapat</button>
-      </form>
+      <div class="user-menu" id="panama-user-menu" data-open="false">
+        <button
+          type="button"
+          class="user-menu-btn"
+          aria-expanded="false"
+          aria-controls="panama-user-popover"
+          aria-haspopup="menu"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 20a8 8 0 0 1 16 0" />
+          </svg>
+          <span>{{ user.first_name|default:user.username }}</span>
+          <svg class="user-menu-caret" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+        <div class="user-menu-popover" id="panama-user-popover" role="menu">
+          {% if not user.is_staff %}
+          <a
+            href="{% url 'employee_account' %}"
+            class="user-menu-item"
+            role="menuitem"
+            {% if current == "employee_account" %}aria-current="page"{% endif %}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20a8 8 0 0 1 16 0" />
+            </svg>
+            <span>Profilim</span>
+          </a>
+          {% endif %}
+          <form method="post" action="{% url 'logout' %}" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="user-menu-item" role="menuitem">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Çıkış yap</span>
+            </button>
+          </form>
+        </div>
+      </div>
       {% endif %}
     </header>
     {% if user.is_staff %}
@@ -222,10 +569,6 @@
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M13 14h3M8 18h3"/></svg>
         <span>Haftalık Plan</span>
       </a>
-      <a href="{% url 'employee_payroll' %}"{% if current == "employee_payroll" %} aria-current="page"{% endif %}>
-        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
-        <span>Hakediş</span>
-      </a>
       <a href="{% url 'employee_preferences' %}"{% if current == "employee_preferences" %} aria-current="page"{% endif %}>
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 8h14"/><path d="M7 16h10"/></svg>
         <span>İzin ve Vardiya Tercihi</span>
@@ -234,9 +577,9 @@
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M3 12h14"/><path d="M17 8l4 4-4 4"/><path d="M21 12H7"/></svg>
         <span>Vardiya Takası</span>
       </a>
-      <a href="{% url 'employee_account' %}"{% if current == "employee_account" %} aria-current="page"{% endif %}>
-        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-        <span>Profilim</span>
+      <a href="{% url 'employee_payroll' %}"{% if current == "employee_payroll" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+        <span>Hakediş</span>
       </a>
     </nav>
     {% endif %}
@@ -259,29 +602,147 @@
     </main>
     {% endblock %}
     {% block scripts %}{% endblock %}
+    <script id="panama-user-menu-script">
+      (() => {
+        const menu = document.getElementById("panama-user-menu");
+        if (!menu) return;
+        const btn = menu.querySelector(".user-menu-btn");
+        const popover = menu.querySelector(".user-menu-popover");
+        if (!btn || !popover) return;
+
+        function setOpen(open) {
+          menu.dataset.open = open ? "true" : "false";
+          btn.setAttribute("aria-expanded", open ? "true" : "false");
+        }
+
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setOpen(menu.dataset.open !== "true");
+        });
+
+        document.addEventListener("click", (e) => {
+          if (!menu.contains(e.target)) {
+            setOpen(false);
+          }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            setOpen(false);
+          }
+        });
+      })();
+    </script>
     <script id="panama-nav-indicator">
       (() => {
         const STORAGE_PREFIX = "panama_nav_bar_v3_";
+        const PAGE_SUBTITLES = {
+          dashboard: "Bugünkü giriş-çıkışlar, açık kayıtlar ve ekip özeti",
+          dashboard_plan: "Boş bırakılan gün “İzinli” sayılır; o gün QR ile giriş yapılamaz. Geçmiş günler kilitlidir.",
+          shifts_manage: "Vardiya saatlerini ve geç kalma toleransını ekleyin, düzenleyin veya silin",
+          employees_manage: "Hesaplar silinmez; ayrılan çalışanı pasife alın, kayıtları korunur",
+          checklist_manage: "Vardiya giriş ve çıkış kontrol listesi maddelerini ekleyin, düzenleyin veya silin",
+          history: "Çıkışı olmayan kayıtlar süre toplamına girmez",
+          payroll: "Aylık çalışma süreleri, prim ve kesinti hakedişleri",
+          qr_display: "Kafe ekranı için canlı QR giriş kodu",
+          profile: "Vardiya durumunuz, duyurular ve son kayıtlarınız",
+          employee_plan: "Haftalık vardiya planınız",
+          employee_preferences: "İzin ve vardiya tercihleriniz",
+          employee_swap: "Vardiya takas talepleri",
+          employee_payroll: "Aylık hakediş detayınız",
+          employee_account: "Hesap ve şifre ayarları",
+        };
 
-        function applyTransform(indicator, left, width, instant) {
-          const safeWidth = Math.max(1, width);
+        function isVerticalDesktop() {
+          return window.matchMedia && window.matchMedia("(min-width: 961px)").matches;
+        }
+
+        function renderActivePageHolder(holder, label, svg) {
+          holder.innerHTML = "";
+          const row = document.createElement("div");
+          row.className = "appbar-active-title-row";
+          if (svg) {
+            const clone = svg.cloneNode(true);
+            clone.removeAttribute("class");
+            row.appendChild(clone);
+          }
+          const span = document.createElement("span");
+          span.textContent = label;
+          row.appendChild(span);
+          holder.appendChild(row);
+
+          const urlName = (document.body && document.body.dataset.urlName) || "";
+          const subtitle = PAGE_SUBTITLES[urlName] || "";
+          if (subtitle) {
+            const sub = document.createElement("span");
+            sub.className = "appbar-active-subtitle";
+            sub.textContent = subtitle;
+            holder.appendChild(sub);
+          }
+        }
+
+        function syncActivePageHeader(nav) {
+          const holder = document.getElementById("panama-active-page-title");
+          if (!holder) return;
+
+          const active = nav ? nav.querySelector('a[aria-current="page"]') : null;
+          if (active) {
+            const labelEl = active.querySelector("span");
+            const label = labelEl ? labelEl.textContent.trim() : active.textContent.trim();
+            const svg = active.querySelector("svg.nav-ico");
+            renderActivePageHolder(holder, label, svg);
+            return;
+          }
+
+          const menuActive = document.querySelector('#panama-user-popover a[aria-current="page"]');
+          if (menuActive) {
+            const labelEl = menuActive.querySelector("span");
+            const label = labelEl ? labelEl.textContent.trim() : menuActive.textContent.trim();
+            const svg = menuActive.querySelector("svg");
+            renderActivePageHolder(holder, label, svg);
+            return;
+          }
+
+          holder.textContent = "";
+        }
+
+        function applyTransform(indicator, pos, size, instant) {
+          const safeSize = Math.max(1, size);
           if (instant) {
             indicator.classList.add("is-instant");
           } else {
             indicator.classList.remove("is-instant");
           }
           indicator.style.opacity = "1";
-          indicator.style.transform = `translate3d(${left}px, 0, 0) scaleX(${safeWidth})`;
+          if (isVerticalDesktop()) {
+            indicator.style.transform = `translate3d(0, ${pos}px, 0) scaleY(${safeSize})`;
+          } else {
+            indicator.style.transform = `translate3d(${pos}px, 0, 0) scaleX(${safeSize})`;
+          }
           if (instant) {
             void indicator.offsetWidth;
             requestAnimationFrame(() => indicator.classList.remove("is-instant"));
           }
         }
 
+        function getMetrics(el) {
+          return isVerticalDesktop()
+            ? { pos: el.offsetTop, size: el.offsetHeight }
+            : { pos: el.offsetLeft, size: el.offsetWidth };
+        }
+
         function initSlidingNavBar() {
-          document.querySelectorAll("nav.nav").forEach((nav, navIndex) => {
+          const navs = Array.from(document.querySelectorAll("nav.nav"));
+          if (!navs.length) {
+            syncActivePageHeader(null);
+            return;
+          }
+
+          navs.forEach((nav, navIndex) => {
             if (nav.dataset.slidingBarBound === "1") return;
             nav.dataset.slidingBarBound = "1";
+
+            syncActivePageHeader(nav);
 
             const storageKey = `${STORAGE_PREFIX}${nav.getAttribute("aria-label") || navIndex}`;
             const indicator = document.createElement("span");
@@ -297,8 +758,7 @@
               return;
             }
 
-            const targetLeft = activeLink.offsetLeft;
-            const targetWidth = activeLink.offsetWidth;
+            const target = getMetrics(activeLink);
 
             let saved = null;
             try {
@@ -308,8 +768,8 @@
                 if (
                   parsed &&
                   Date.now() - parsed.ts < 5000 &&
-                  typeof parsed.left === "number" &&
-                  typeof parsed.width === "number"
+                  typeof parsed.pos === "number" &&
+                  typeof parsed.size === "number"
                 ) {
                   saved = parsed;
                 }
@@ -319,15 +779,15 @@
 
             const hasMoved =
               saved &&
-              (Math.abs(saved.left - targetLeft) > 1 || Math.abs(saved.width - targetWidth) > 1);
+              (Math.abs(saved.pos - target.pos) > 1 || Math.abs(saved.size - target.size) > 1);
 
             if (hasMoved) {
-              applyTransform(indicator, saved.left, saved.width, true);
+              applyTransform(indicator, saved.pos, saved.size, true);
               requestAnimationFrame(() => {
-                applyTransform(indicator, targetLeft, targetWidth, false);
+                applyTransform(indicator, target.pos, target.size, false);
               });
             } else {
-              applyTransform(indicator, targetLeft, targetWidth, true);
+              applyTransform(indicator, target.pos, target.size, true);
             }
 
             if (activeLink.scrollIntoView) {
@@ -336,12 +796,13 @@
 
             links.forEach((link) => {
               link.addEventListener("click", () => {
+                const m = getMetrics(link);
                 try {
                   window.sessionStorage.setItem(
                     storageKey,
                     JSON.stringify({
-                      left: link.offsetLeft,
-                      width: link.offsetWidth,
+                      pos: m.pos,
+                      size: m.size,
                       ts: Date.now(),
                     })
                   );
@@ -349,14 +810,17 @@
 
                 links.forEach((el) => el.removeAttribute("aria-current"));
                 link.setAttribute("aria-current", "page");
-                applyTransform(indicator, link.offsetLeft, link.offsetWidth, false);
+                syncActivePageHeader(nav);
+                applyTransform(indicator, m.pos, m.size, false);
               });
             });
 
             window.addEventListener("resize", () => {
               const current = nav.querySelector('a[aria-current="page"]') || activeLink;
               if (current) {
-                applyTransform(indicator, current.offsetLeft, current.offsetWidth, true);
+                syncActivePageHeader(nav);
+                const m = getMetrics(current);
+                applyTransform(indicator, m.pos, m.size, true);
               }
             });
           });

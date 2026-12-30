@@ -4,82 +4,86 @@
 {% block page_class %}page-wide{% endblock %}
 
 {% block content %}
-  <div class="page-head">
+{% if request.resolver_match.url_name == "history" %}
+  <div class="mobile-page-head">
     <h1>Mesai geçmişi</h1>
     <p>Çıkışı olmayan kayıtlar süre toplamına girmez</p>
   </div>
+{% endif %}
 
-      <section class="panama-summary-card" aria-labelledby="month-summary-title">
-      <div class="panama-summary-head">
-        <h2 id="month-summary-title">Aylık Çalışan Gün ve Saat Özeti</h2>
-        <form method="get" action="" class="panama-month-picker" id="month-select-form">
-          <label for="summary-month-select">Ay:</label>
-          <select id="summary-month-select" name="ay" onchange="this.form.submit()">
-            {% for m in summary_months %}
-              <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
-                {{ m.label }}
-              </option>
-            {% endfor %}
-          </select>
-        </form>
+  <section class="panama-summary-card" aria-labelledby="month-summary-title">
+    <div class="panama-summary-head">
+      <h2 id="month-summary-title">Aylık Çalışan Gün ve Saat Özeti</h2>
+      <form method="get" action="" class="panama-month-picker" id="month-select-form">
+        <label for="summary-month-select">Ay:</label>
+        <select id="summary-month-select" name="ay" onchange="this.form.submit()">
+          {% for m in summary_months %}
+            <option value="{{ m.key }}"{% if m.key == selected_month.key %} selected{% endif %}>
+              {{ m.label }}
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+
+    <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
+      <input type="hidden" name="ay" value="{{ selected_month.key }}">
+
+      <div class="panama-summary-toolbar">
+        <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
+        <div class="panama-export-actions">
+          <button type="submit" class="btn btn-secondary">Vardiya planı bazlı özeti Excel'e aktar</button>
+          <button type="submit"
+                  formaction="{% url 'export_monthly_actual_summary_excel' %}"
+                  class="btn btn-secondary">
+            Giriş-Çıkış bazlı özeti Excel'e aktar
+          </button>
+        </div>
       </div>
 
-      <form method="get" action="{% url 'export_monthly_summary_excel' %}" id="monthly-summary-export-form">
-        <input type="hidden" name="ay" value="{{ selected_month.key }}">
-
-        <div class="panama-summary-toolbar">
-          <span class="small muted">Özet veya Excel çıktısı için çalışan seçin.</span>
-          <div class="panama-export-actions">
-            <button type="submit" class="btn btn-secondary">Vardiya planı bazlı özeti Excel'e aktar</button>
-            <button type="submit"
-                    formaction="{% url 'export_monthly_actual_summary_excel' %}"
-                    class="btn btn-secondary">
-              Giriş-Çıkış bazlı özeti Excel'e aktar
-            </button>
-          </div>
-        </div>
-
-        <div class="panama-summary-table-wrap">
-          <table class="panama-summary-table">
-            <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
-            <thead>
+      <div class="panama-summary-table-wrap">
+        <table class="panama-summary-table">
+          <caption class="visually-hidden">{{ selected_month.label }} çalışan gün ve saat özeti</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="col-check">
+                <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
+              </th>
+              <th scope="col">Çalışan</th>
+              <th scope="col">Vardiya günü</th>
+              <th scope="col">İzin günü</th>
+              <th scope="col">Toplam süre</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in monthly_summary %}
               <tr>
-                <th scope="col" class="col-check">
-                  <input type="checkbox" id="select-all-summary-emp" checked aria-label="Tüm çalışanları seç">
-                </th>
-                <th scope="col">Çalışan</th>
-                <th scope="col">Vardiya günü</th>
-                <th scope="col">İzin günü</th>
-                <th scope="col">Toplam süre</th>
+                <td class="col-check">
+                  <input type="checkbox"
+                         class="summary-emp-checkbox"
+                         name="emp"
+                         value="{{ row.id }}"
+                         checked
+                         aria-label="{{ row.employee }} seç">
+                </td>
+                <td class="col-emp">{{ row.employee }}</td>
+                <td>{{ row.shift_days }} gün</td>
+                <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
+                <td class="col-total">{{ row.total_hours }}</td>
               </tr>
-            </thead>
-            <tbody>
-              {% for row in monthly_summary %}
-                <tr>
-                  <td class="col-check">
-                    <input type="checkbox"
-                           class="summary-emp-checkbox"
-                           name="emp"
-                           value="{{ row.id }}"
-                           checked
-                           aria-label="{{ row.employee }} seç">
-                  </td>
-                  <td>{{ row.employee }}</td>
-                  <td>{{ row.shift_days }} gün</td>
-                  <td{% if row.leave_days %} class="muted"{% endif %}>{{ row.leave_days }} gün</td>
-                  <td>{{ row.total_hours }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </form>
-    </section>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </form>
+  </section>
 
-  <form method="get" class="card form" novalidate>
+  <form method="get" class="card form panama-range-card" novalidate>
     {% for error in form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
-    <div class="form-grid">
+    <div class="panama-range-head">
       <h2>İstenilen Tarihler için Özet</h2>
+    </div>
+    <div class="form-grid panama-range-grid">
       <div class="field">
         <label for="id_start">Başlangıç</label>
         <input type="date" id="id_start" name="start" value="{{ form.start.value|default_if_none:'' }}" required>
@@ -95,192 +99,389 @@
         {{ form.employee }}
       </div>
     </div>
-    <div class="btn-row">
+    <div class="btn-row panama-range-actions">
       <button type="submit" class="btn">Göster</button>
       {% if form.is_valid %}<a class="btn btn-secondary" href="{% url 'history_export_excel' %}?{{ query }}">Excel'e aktar</a>{% endif %}
     </div>
   </form>
 
-  {% if summary_months %}
-    <style>
-      .panama-summary-card,
-      .panama-summary-card *,
-      .panama-summary-card *::before,
-      .panama-summary-card *::after {
-        box-sizing: border-box;
-      }
+  <style>
+    .panama-range-card {
+      padding: 20px;
+      border-radius: 14px;
+    }
 
+    .panama-range-head {
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .panama-range-head h2 {
+      margin: 0;
+    }
+
+    .panama-range-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    .panama-range-grid .field {
+      margin: 0;
+      min-width: 0;
+    }
+
+    .panama-range-grid input,
+    .panama-range-grid select {
+      width: 100%;
+      min-height: 42px;
+    }
+
+    .panama-range-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 767px) {
+      .panama-range-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panama-clean-table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+    }
+
+    .panama-clean-table {
+      width: 100%;
+      min-width: 540px;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      background: #ffffff;
+    }
+
+    .panama-clean-table thead th {
+      padding: 13px 16px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.86rem;
+      text-align: center;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .panama-clean-table thead th:first-child {
+      text-align: left;
+    }
+
+    .panama-clean-table tbody td,
+    .panama-clean-table tbody th {
+      padding: 14px 16px;
+      border-bottom: 1px solid #eef2f6;
+      color: #0f172a;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .panama-clean-table tbody tr:hover td,
+    .panama-clean-table tbody tr:hover th {
+      background: #fafbfc;
+    }
+
+    .panama-clean-table tbody tr:last-child td,
+    .panama-clean-table tbody tr:last-child th {
+      border-bottom: none;
+    }
+
+    .panama-clean-table tbody th:first-child {
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .panama-clean-table tbody td.num {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panama-clean-table tfoot td,
+    .panama-clean-table tfoot th {
+      padding: 13px 16px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      border-top: 1px solid #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .panama-clean-table tfoot th:first-child {
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .panama-clean-table tfoot td.num {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    {% if summary_months %}
+    .panama-summary-card,
+    .panama-summary-card *,
+    .panama-summary-card *::before,
+    .panama-summary-card *::after {
+      box-sizing: border-box;
+    }
+
+    .panama-summary-card {
+      margin-top: 24px;
+      margin-bottom: 24px;
+      padding: 20px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .panama-summary-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f1f5f9;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .panama-summary-head h2 {
+      margin: 0;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .panama-month-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 240px;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .panama-month-picker label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .panama-month-picker select {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 40px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.875rem;
+    }
+
+    .panama-summary-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      margin-bottom: 16px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .panama-export-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .panama-export-actions .btn {
+      flex: 1 1 220px;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 42px;
+      height: auto;
+      padding: 8px 12px;
+      white-space: normal;
+      line-height: 1.25;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .panama-summary-table-wrap {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      margin-top: 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+    }
+
+    .panama-summary-table {
+      width: 100%;
+      min-width: 480px;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      background: #ffffff;
+    }
+
+    .panama-summary-table thead th {
+      padding: 13px 16px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.86rem;
+      text-align: center;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .panama-summary-table thead th:nth-child(2) {
+      text-align: left;
+    }
+
+    .panama-summary-table tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid #eef2f6;
+      color: #0f172a;
+      text-align: center;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .panama-summary-table tbody tr:hover td {
+      background: #fafbfc;
+    }
+
+    .panama-summary-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .panama-summary-table tbody td.col-emp {
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .panama-summary-table tbody td.col-total {
+      font-weight: 700;
+      background: #f0fdf4;
+      color: #166534;
+    }
+
+    .panama-summary-table th.col-check,
+    .panama-summary-table td.col-check {
+      width: 44px;
+      padding-left: 12px;
+      padding-right: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
       .panama-summary-card {
-        margin-top: 24px;
-        margin-bottom: 24px;
-        padding: 20px;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
-        min-width: 0;
-        max-width: 100%;
+        margin-top: 20px;
+        margin-bottom: 20px;
+        padding: 14px;
+        border-radius: 12px;
       }
+    }
 
-      .panama-summary-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px 16px;
-        margin-bottom: 16px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #f1f5f9;
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      .panama-summary-head h2 {
-        margin: 0;
-        min-width: 0;
-        max-width: 100%;
-        overflow-wrap: anywhere;
-      }
-
+    @media (min-width: 768px) {
       .panama-month-picker {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex: 1 1 240px;
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      .panama-month-picker label {
-        font-size: 0.875rem;
-        font-weight: 600;
-        white-space: nowrap;
-        flex-shrink: 0;
+        width: auto;
+        flex: 0 1 auto;
       }
 
       .panama-month-picker select {
-        flex: 1 1 auto;
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        min-height: 40px;
-        padding: 6px 10px;
-        border-radius: 9px;
-        border: 1px solid #cbd5e1;
-        background: #ffffff;
-        color: #0f172a;
-        font-size: 0.875rem;
-      }
-
-      .panama-summary-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-top: 12px;
-        margin-bottom: 16px;
-        min-width: 0;
-        max-width: 100%;
+        width: auto;
+        min-width: 240px;
       }
 
       .panama-export-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: stretch;
-        gap: 8px;
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
+        width: auto;
+        align-items: center;
       }
 
       .panama-export-actions .btn {
-        flex: 1 1 220px;
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        min-height: 42px;
-        height: auto;
-        padding: 8px 12px;
-        white-space: normal;
-        line-height: 1.25;
-        justify-content: center;
-        text-align: center;
-      }
-
-      .panama-summary-table-wrap {
-        width: 100%;
-        max-width: 100%;
-        min-width: 0;
-        margin-top: 12px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-      }
-
-      .panama-summary-table {
-        width: 100%;
-        min-width: 480px;
-        border-collapse: collapse;
-        background: #ffffff;
-      }
-
-      .panama-summary-table th,
-      .panama-summary-table td {
+        flex: 0 1 auto;
+        width: auto;
         white-space: nowrap;
-        vertical-align: middle;
       }
+    }
+    {% endif %}
+  </style>
 
-      .panama-summary-table th.col-check,
-      .panama-summary-table td.col-check {
-        width: 40px;
-        text-align: center;
-      }
-
-      @media (max-width: 640px) {
-        .panama-summary-card {
-          margin-top: 20px;
-          margin-bottom: 20px;
-          padding: 14px;
-          border-radius: 12px;
-        }
-      }
-
-      @media (min-width: 768px) {
-        .panama-month-picker {
-          width: auto;
-          flex: 0 1 auto;
-        }
-
-        .panama-month-picker select {
-          width: auto;
-          min-width: 240px;
-        }
-
-        .panama-export-actions {
-          width: auto;
-          align-items: center;
-        }
-
-        .panama-export-actions .btn {
-          flex: 0 1 auto;
-          width: auto;
-          white-space: nowrap;
-        }
-      }
-    </style>
-
-      <section class="section" aria-labelledby="totals-title">
+  <section class="section" aria-labelledby="totals-title">
     <h2 id="totals-title">Toplamlar</h2>
     {% if totals %}
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">Çalışan</th><th scope="col" class="num">Gün</th><th scope="col" class="num">Toplam süre</th><th scope="col" class="num">Geç kalma</th><th scope="col" class="num">Çıkışsız</th></tr></thead>
+      <div class="panama-clean-table-wrap">
+        <table class="panama-clean-table">
+          <thead>
+            <tr>
+              <th scope="col">Çalışan</th>
+              <th scope="col">Gün</th>
+              <th scope="col">Toplam süre</th>
+              <th scope="col">Geç kalma</th>
+              <th scope="col">Çıkışsız</th>
+            </tr>
+          </thead>
           <tbody>
             {% for row in totals %}
-              <tr><th scope="row">{{ row.name }}</th><td class="num">{{ row.days }}</td><td class="num">{{ row.worked }}</td><td class="num">{{ row.late_count }}</td><td class="num">{{ row.missing_out }}</td></tr>
+              <tr>
+                <th scope="row">{{ row.name }}</th>
+                <td class="num">{{ row.days }}</td>
+                <td class="num">{{ row.worked }}</td>
+                <td class="num">{{ row.late_count }}</td>
+                <td class="num">{{ row.missing_out }}</td>
+              </tr>
             {% endfor %}
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Genel Toplam</th>
+              <td class="num">{{ totals|length }} kişi</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     {% else %}
@@ -307,6 +508,7 @@
     </ul>
   </section>
 
+  {% if summary_months %}
     <script>
       (() => {
         const selectAll = document.getElementById("select-all-summary-emp");
@@ -340,5 +542,4 @@
       })();
     </script>
   {% endif %}
-
 {% endblock %}

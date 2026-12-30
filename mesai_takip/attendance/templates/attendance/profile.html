@@ -63,10 +63,23 @@
     margin-bottom: 20px;
     box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.12);
   }
+  .emp-scan-hero.is-disabled {
+    opacity: 0.72;
+  }
   .emp-scan-hero .band {
     margin-bottom: 16px;
     padding: 22px 20px;
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    border: 3px solid #002e19 !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .emp-scan-hero .band *,
+  .emp-scan-hero .band::before,
+  .emp-scan-hero .band::after {
+    color: #0f172a !important;
   }
   .emp-scan-hero .band-label {
     display: flex;
@@ -77,10 +90,14 @@
     max-width: 100%;
     min-width: 0;
     white-space: normal;
+    color: #334155 !important;
+    opacity: 1 !important;
   }
   .emp-scan-hero .band-user {
     display: block;
     width: 100%;
+    font-weight: 700;
+    color: #002e19 !important;
     overflow-wrap: break-word;
     word-break: break-word;
   }
@@ -88,9 +105,23 @@
     display: block;
     width: 100%;
     white-space: normal;
+    color: #475569 !important;
   }
   .emp-scan-hero .band-title {
+    margin: 6px 0 0;
     font-size: 1.45rem;
+    font-weight: 800;
+    color: #0f172a !important;
+    opacity: 1 !important;
+  }
+  .emp-scan-hero .band-detail {
+    margin: 6px 0 0;
+    color: #334155 !important;
+    opacity: 1 !important;
+  }
+  .emp-scan-hero .band svg {
+    stroke: #002e19 !important;
+    color: #002e19 !important;
   }
   .emp-scan-cta {
     display: flex;
@@ -102,6 +133,14 @@
     font-weight: 700;
     border-radius: 0 !important;
     text-align: center;
+  }
+  .emp-scan-cta.is-disabled {
+    background: #cbd5e1 !important;
+    color: #475569 !important;
+    border: 1px solid #94a3b8 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
   }
   .emp-checklist-item {
     display: flex;
@@ -126,10 +165,71 @@
     margin-top: 10px;
   }
 
-  /* Son kayıtlarım başlığı ortalanmış */
-  #my-logs {
+  /* Başlıklar ortalanmış */
+  #my-logs,
+  #team-week-title {
     text-align: center !important;
     width: 100%;
+  }
+
+  #team-week-title {
+    padding: 14px 16px 10px;
+    margin: 0;
+  }
+
+  /* Ekibin Bu Haftaki Planı: sade beyaz tablo, sadece aktif çalışan yeşil */
+  .panama-team-plan-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .panama-team-plan-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    background: #ffffff;
+  }
+
+  .panama-team-plan-table thead th {
+    background: #ffffff !important;
+    color: #475569 !important;
+    font-weight: 600;
+    padding: 12px 14px;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .panama-team-plan-table tbody th,
+  .panama-team-plan-table tbody td {
+    background: #ffffff;
+    color: #0f172a;
+    padding: 13px 14px;
+    text-align: left;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .panama-team-plan-table tbody th:first-child {
+    font-weight: 700;
+  }
+
+  .panama-team-plan-table tbody tr:last-child th,
+  .panama-team-plan-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .panama-team-plan-table tbody tr.is-active-member th,
+  .panama-team-plan-table tbody tr.is-active-member td {
+    background: #ecfdf5;
+  }
+
+  .panama-team-plan-table tbody tr.is-active-member th:first-child {
+    box-shadow: inset 4px 0 0 #004c2b;
+    color: #004c2b;
   }
 
   /* Butonlar, uyarı bantları ve liste elemanları köşeli */
@@ -200,7 +300,7 @@
   </section>
 {% endfor %}
 
-<section class="emp-scan-hero" aria-label="Giriş için okut">
+<section class="emp-scan-hero{% if missing %} is-disabled{% endif %}" aria-label="Giriş için okut">
   <section class="band band-{{ status.kind }}" role="status" aria-live="polite">
     <div class="band-label">
       <span class="band-user">{{ request.user.get_full_name|default:request.user.username }}</span>
@@ -211,7 +311,46 @@
   </section>
 
   {% if status.action %}
-    <a class="btn btn-lg emp-scan-cta" href="{% url 'scan_page' %}">{{ status.action }}</a>
+    {% if missing %}
+      <span class="btn btn-lg emp-scan-cta is-disabled" aria-disabled="true" tabindex="-1">{{ status.action }}</span>
+    {% else %}
+      <a class="btn btn-lg emp-scan-cta" href="{% url 'scan_page' %}">{{ status.action }}</a>
+    {% endif %}
+  {% endif %}
+</section>
+
+<section class="section" aria-labelledby="team-week-title">
+  <h2 id="team-week-title">Ekibin Bu Haftaki Planı</h2>
+  {% if team_plan %}
+    <div class="panama-team-plan-wrap">
+      <table class="panama-team-plan-table">
+        <caption class="visually-hidden">Ekibin bu haftaki vardiya planı</caption>
+        <thead>
+          <tr>
+            <th scope="col">Çalışan</th>
+            <th scope="col">Pzt</th>
+            <th scope="col">Sal</th>
+            <th scope="col">Çar</th>
+            <th scope="col">Per</th>
+            <th scope="col">Cum</th>
+            <th scope="col">Cmt</th>
+            <th scope="col">Paz</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for member in team_plan %}
+            <tr{% if member.is_current_user or member.is_active or member.user_id == request.user.id or member.name == request.user.get_full_name or member.name == request.user.username %} class="is-active-member"{% endif %}>
+              <th scope="row">{{ member.name }}</th>
+              {% for shift in member.days %}
+                <td>{{ shift }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="padding: 0 16px 16px;">Bu hafta için ekip planı bulunmuyor.</p>
   {% endif %}
 </section>
 
@@ -235,40 +374,4 @@
   </ul>
 </section>
 
-<section class="section" aria-labelledby="team-week-title">
-  <h2 id="team-week-title">Ekibin Bu Haftaki Planı</h2>
-  {% if team_plan %}
-    <div class="table-wrap">
-      <table>
-        <caption class="visually-hidden">Ekibin bu haftaki vardiya planı</caption>
-        <thead>
-          <tr>
-            <th scope="col">Çalışan</th>
-            <th scope="col">Pzt</th>
-            <th scope="col">Sal</th>
-            <th scope="col">Çar</th>
-            <th scope="col">Per</th>
-            <th scope="col">Cum</th>
-            <th scope="col">Cmt</th>
-            <th scope="col">Paz</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for member in team_plan %}
-            <tr>
-              <th scope="row">{{ member.name }}</th>
-              {% for shift in member.days %}
-                <td>{{ shift }}</td>
-              {% endfor %}
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  {% else %}
-    <p class="muted">Bu hafta için ekip planı bulunmuyor.</p>
-  {% endif %}
-</section>
-
-<p><a href="{% url 'password_change' %}">Şifremi değiştir</a></p>
 {% endblock %}

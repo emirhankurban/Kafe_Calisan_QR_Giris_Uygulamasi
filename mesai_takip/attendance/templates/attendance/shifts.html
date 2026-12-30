@@ -3,10 +3,65 @@
 {% block title %}Vardiyalar — Panama Takip{% endblock %}
 
 {% block content %}
-  <div class="page-head">
+  <style>
+    .shifts-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    @media (min-width: 720px) {
+      .shifts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .shifts-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .shift-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #ffffff;
+      min-width: 0;
+    }
+
+    .shift-card .row-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .shift-card .row-actions > form {
+      display: flex;
+      width: 100%;
+      margin: 0;
+    }
+
+    .shift-card .row-actions .btn {
+      width: 100%;
+      justify-content: center;
+      text-align: center;
+    }
+  </style>
+{% if request.resolver_match.url_name == "shifts_manage" %}
+  <div class="mobile-page-head">
     <h1>Vardiyalar</h1>
     <p>Vardiya saatlerini ve geç kalma toleransını ekleyin, düzenleyin veya silin</p>
   </div>
+{% endif %}
 
   {% if editing_shift and edit_form %}
     <section class="section" aria-labelledby="edit-shift-title">
@@ -90,9 +145,9 @@
 
   <section class="section" aria-labelledby="shift-list-title">
     <h2 id="shift-list-title">Kayıtlı vardiyalar</h2>
-    <ul class="rows">
+    <ul class="shifts-grid">
       {% for sh in shifts %}
-        <li>
+        <li class="shift-card">
           <div class="row-main">
             <div>
               <strong>{{ sh.name }}</strong>
@@ -114,7 +169,7 @@
           </div>
         </li>
       {% empty %}
-        <li class="empty">Henüz vardiya tanımlanmamış</li>
+        <li class="empty" style="grid-column: 1 / -1;">Henüz vardiya tanımlanmamış</li>
       {% endfor %}
     </ul>
   </section>

@@ -52,6 +52,7 @@ urlpatterns = [
     path("yonetim/hakedis/", views.payroll_view, name="payroll"),
     path("yonetim/hakedis/excel/", views.export_payroll_excel, name="export_payroll_excel"),
     path("profile/plan/", views.employee_plan_view, name="employee_plan"),
+    path("profile/hakedis/", views.employee_payroll_view, name="employee_payroll"),
     path("profile/swap/", views.employee_swap_view, name="employee_swap"),
     path("profile/preferences/", views.employee_preferences_view, name="employee_preferences"),
     path("profile/account/", views.employee_account_view, name="employee_account"),

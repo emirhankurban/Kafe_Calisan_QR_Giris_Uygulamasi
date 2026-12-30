@@ -222,6 +222,10 @@
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M13 14h3M8 18h3"/></svg>
         <span>Haftalık Plan</span>
       </a>
+      <a href="{% url 'employee_payroll' %}"{% if current == "employee_payroll" %} aria-current="page"{% endif %}>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+        <span>Hakediş</span>
+      </a>
       <a href="{% url 'employee_preferences' %}"{% if current == "employee_preferences" %} aria-current="page"{% endif %}>
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 8h14"/><path d="M7 16h10"/></svg>
         <span>İzin ve Vardiya Tercihi</span>

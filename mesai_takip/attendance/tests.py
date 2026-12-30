@@ -9,7 +9,16 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import AttendanceLog, Shift, ShiftPreference, ShiftSwapRequest, WeeklyShiftPlan, WorkplaceSetting
+from .models import (
+    AttendanceLog,
+    EmployeeCompensation,
+    PayrollAdjustment,
+    Shift,
+    ShiftPreference,
+    ShiftSwapRequest,
+    WeeklyShiftPlan,
+    WorkplaceSetting,
+)
 from . import qr_utils
 
 User = get_user_model()
@@ -992,6 +1001,51 @@ class RedesignedPagesTests(BaseCase):
                 html = self.client.get(reverse(name)).content.decode()
                 self.assertEqual(html.count("<h1"), 1, name)
                 self.assertIn("<main", html, name)
+
+
+class EmployeePayrollTests(BaseCase):
+    def test_employee_sees_only_own_payroll_and_can_select_a_period(self):
+        other_employee = User.objects.create_user("mehmet", password="Calisan-Sifre-123", first_name="Mehmet")
+        EmployeeCompensation.objects.create(user=self.employee, hourly_rate=100)
+        EmployeeCompensation.objects.create(user=other_employee, hourly_rate=900)
+        AttendanceLog.objects.create(
+            user=self.employee,
+            shift=self.morning,
+            work_date=TODAY,
+            check_in_at=at(9),
+            check_out_at=at(13),
+            status="on_time",
+        )
+        PayrollAdjustment.objects.create(
+            user=self.employee,
+            period_year=TODAY.year,
+            period_month=TODAY.month,
+            kind=PayrollAdjustment.KIND_BONUS,
+            amount=50,
+            note="Dönem primi",
+        )
+        PayrollAdjustment.objects.create(
+            user=other_employee,
+            period_year=TODAY.year,
+            period_month=TODAY.month,
+            kind=PayrollAdjustment.KIND_BONUS,
+            amount=999,
+            note="Başka çalışanın primi",
+        )
+        self.client.force_login(self.employee)
+
+        with frozen(10, 0):
+            response = self.client.get(reverse("employee_payroll"), {"ay": f"{TODAY.year}-{TODAY.month:02d}"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["payroll"]["gross_pay"], 400)
+        self.assertEqual(response.context["payroll"]["net_pay"], 450)
+        self.assertEqual(len(response.context["adjustments"]), 1)
+        self.assertContains(response, "Hakedişim")
+        self.assertContains(response, "Dönem primi")
+        self.assertNotContains(response, "Mehmet")
+        self.assertNotContains(response, "Başka çalışanın primi")
+        self.assertContains(response, 'aria-current="page"')
 
 
 class DayOffShiftMigrationTests(BaseCase):

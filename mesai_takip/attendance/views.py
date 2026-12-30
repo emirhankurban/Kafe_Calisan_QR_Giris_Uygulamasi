@@ -396,6 +396,31 @@ def employee_plan_view(request):
 
 
 @employee_required
+def employee_payroll_view(request):
+    employees = [request.user]
+    months, selected_month = _resolve_payroll_month(request, employees)
+    row = None
+    adjustments = []
+    if selected_month:
+        rows, _, adjustments = services.calculate_monthly_payroll(
+            selected_month["year"], selected_month["month"], employees
+        )
+        row = rows[0] if rows else None
+
+    return render(
+        request,
+        "attendance/employee_payroll.html",
+        {
+            "months": months,
+            "selected_month": selected_month,
+            "payroll": row,
+            "adjustments": adjustments,
+            "active_emp_tab": "payroll",
+        },
+    )
+
+
+@employee_required
 def employee_swap_view(request):
     today = timezone.localdate()
     incoming_swaps = (

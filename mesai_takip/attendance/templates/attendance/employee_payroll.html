@@ -1,0 +1,233 @@
+{% extends "attendance/base.html" %}
+
+{% block title %}Hakedişim — Panama Takip{% endblock %}
+
+{% block content %}
+<style>
+  .employee-payroll {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .employee-payroll-card {
+    min-width: 0;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+  }
+
+  .employee-payroll-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .employee-payroll-head h1,
+  .employee-payroll-card h2 {
+    margin: 0;
+  }
+
+  .employee-payroll-select {
+    min-height: 42px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.95rem;
+  }
+
+  .employee-payroll-period {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .employee-payroll-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .employee-payroll-stat {
+    min-width: 0;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+  }
+
+  .employee-payroll-stat strong {
+    display: block;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .employee-payroll-net {
+    background: #dcfce7;
+    border-color: #bbf7d0;
+    color: #166534;
+  }
+
+  .employee-payroll-table-wrap {
+    width: 100%;
+    margin-top: 12px;
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .employee-payroll-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  .employee-payroll-table th,
+  .employee-payroll-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: left;
+  }
+
+  .employee-payroll-table th {
+    width: 55%;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 600;
+  }
+
+  .employee-payroll-table td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .employee-payroll-table tr:last-child th,
+  .employee-payroll-table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  @media (max-width: 640px) {
+    .employee-payroll {
+      gap: 12px;
+    }
+
+    .employee-payroll-card {
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .employee-payroll-head h1 {
+      font-size: 1.25rem;
+      line-height: 1.25;
+    }
+
+    .employee-payroll-period {
+      width: 100%;
+    }
+
+    .employee-payroll-select {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 16px;
+    }
+  }
+</style>
+
+<div class="employee-payroll">
+  <section class="employee-payroll-card employee-payroll-head" aria-labelledby="employee-payroll-title">
+    <div>
+      <h1 id="employee-payroll-title">Hakedişim</h1>
+      {% if selected_month %}
+        <p class="small muted" style="margin:4px 0 0;">
+          {% if selected_month.is_current %}İçinde bulunduğumuz ayın güncel hesabı.{% else %}Seçilen dönemin hakediş hesabı.{% endif %}
+        </p>
+      {% endif %}
+    </div>
+    {% if months %}
+      <form method="get" action="" class="employee-payroll-period">
+        <label for="employee-payroll-month" class="small" style="font-weight:700; white-space:nowrap;">Dönem:</label>
+        <select id="employee-payroll-month" name="ay" class="employee-payroll-select" onchange="this.form.submit()">
+          {% for m in months %}
+            <option value="{{ m.key }}"{% if selected_month and m.key == selected_month.key %} selected{% endif %}>{{ m.label }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    {% endif %}
+  </section>
+
+  {% if payroll %}
+    <section class="employee-payroll-card" aria-labelledby="employee-payroll-summary-title">
+      <h2 id="employee-payroll-summary-title">{{ selected_month.label }} Özeti</h2>
+      <div class="employee-payroll-summary">
+        <div class="employee-payroll-stat">
+          <span class="small muted">Çalışılan gün</span>
+          <strong>{{ payroll.days }} gün</strong>
+        </div>
+        <div class="employee-payroll-stat">
+          <span class="small muted">Toplam süre</span>
+          <strong>{{ payroll.worked_display }}</strong>
+        </div>
+        <div class="employee-payroll-stat">
+          <span class="small muted">Brüt hakediş</span>
+          <strong>{{ payroll.gross_pay|floatformat:2 }} ₺</strong>
+        </div>
+        <div class="employee-payroll-stat employee-payroll-net">
+          <span class="small">Net hakediş</span>
+          <strong>{{ payroll.net_pay|floatformat:2 }} ₺</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="employee-payroll-card" aria-labelledby="employee-payroll-details-title">
+      <h2 id="employee-payroll-details-title">Hesap dökümü</h2>
+      <div class="employee-payroll-table-wrap">
+        <table class="employee-payroll-table">
+          <caption class="visually-hidden">{{ selected_month.label }} hakediş hesap dökümü</caption>
+          <tbody>
+            <tr><th scope="row">Saatlik ücret</th><td>{{ payroll.hourly_rate|floatformat:2 }} ₺</td></tr>
+            <tr><th scope="row">Brüt hakediş</th><td>{{ payroll.gross_pay|floatformat:2 }} ₺</td></tr>
+            <tr><th scope="row">Prim / ek ödeme</th><td style="color:#059669;">+{{ payroll.bonus_total|floatformat:2 }} ₺</td></tr>
+            <tr><th scope="row">Avans / kesinti</th><td style="color:#dc2626;">−{{ payroll.advance_total|floatformat:2 }} ₺</td></tr>
+            <tr class="employee-payroll-net"><th scope="row">Net hakediş</th><td>{{ payroll.net_pay|floatformat:2 }} ₺</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {% if adjustments %}
+      <section class="employee-payroll-card" aria-labelledby="employee-payroll-adjustments-title">
+        <h2 id="employee-payroll-adjustments-title">Prim ve kesinti hareketleri</h2>
+        <div class="employee-payroll-table-wrap">
+          <table class="employee-payroll-table">
+            <caption class="visually-hidden">{{ selected_month.label }} prim ve kesinti hareketleri</caption>
+            <thead><tr><th scope="col">Açıklama</th><th scope="col" style="text-align:right;">Tutar</th></tr></thead>
+            <tbody>
+              {% for adjustment in adjustments %}
+                <tr>
+                  <th scope="row">{{ adjustment.get_kind_display }}{% if adjustment.note %}<br><span class="small muted">{{ adjustment.note }}</span>{% endif %}</th>
+                  <td>{% if adjustment.kind == "bonus" %}+{% else %}−{% endif %}{{ adjustment.amount|floatformat:2 }} ₺</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+  {% else %}
+    <section class="employee-payroll-card" aria-live="polite">
+      <h2>Hakediş hesabı bulunamadı</h2>
+      <p class="small muted">Seçilen dönem için görüntülenecek bir hesap yok.</p>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
